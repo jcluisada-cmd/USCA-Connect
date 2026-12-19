@@ -627,6 +627,11 @@ window.db = {
 
   /** Enregistre ou met à jour une souscription Push côté patient (upsert sur endpoint) */
   async savePushSubscription({ patient_id, endpoint, p256dh, auth_key, user_agent }) {
+    // Patient : via l'Edge Function patient-push (jeton signé) — la table n'est plus ouverte
+    if (this._patientToken()) {
+      await this._patientPush('subscribe', { endpoint, p256dh, auth_key, user_agent });
+      return { patient_id, endpoint };
+    }
     // profile_id: null explicite pour que l'upsert nettoie un éventuel profile_id
     // hérité d'une ancienne souscription côté soignant (CHECK XOR sinon violé)
     const payload = { patient_id, profile_id: null, endpoint, p256dh, auth_key, user_agent, last_seen: new Date().toISOString() };
@@ -639,12 +644,17 @@ window.db = {
 
   /** Supprime une souscription Push par endpoint */
   async deletePushSubscription(endpoint) {
+    if (this._patientToken()) { await this._patientPush('unsubscribe', { endpoint }); return; }
     const { error } = await sb.from('push_subscriptions').delete().eq('endpoint', endpoint);
     if (error) throw error;
   },
 
   /** Vérifie en BDD qu'une souscription existe pour un endpoint (anti-orphelin) */
   async hasPushSubscription(endpoint) {
+    if (this._patientToken()) {
+      const r = await this._patientPush('check', { endpoint });
+      return !!(r && r.exists);
+    }
     const { data, error } = await sb.from('push_subscriptions')
       .select('id').eq('endpoint', endpoint).maybeSingle();
     if (error) throw error;
@@ -709,26 +719,43 @@ window.db = {
     if (error) throw error;
   },
 
-  /** Retourne les profile_id distincts des médecins actuellement abonnés au Push */
-  async getSubscribedMedecinIds() {
-    // Jointure implicite via profile_id → profiles (role = 'medecin')
-    const { data, error } = await sb
-      .from('push_subscriptions')
-      .select('profile_id, profiles!inner(role)')
-      .not('profile_id', 'is', null)
-      .eq('profiles.role', 'medecin');
-    if (error) throw error;
-    const ids = (data || []).map(r => r.profile_id).filter(Boolean);
-    return Array.from(new Set(ids));
+  /** Prévient les médecins abonnés (patient → médecins). Le serveur résout les destinataires. */
+  async sendPushToMedecins({ title, body, url, tag, event_type }) {
+    return await this._invokeSendPush({ audience: 'medecins', title, body, url, tag, event_type });
+  },
+
+  /** Jeton signé de la session patient (null si staff / aperçu admin) */
+  _patientToken() {
+    try {
+      const s = JSON.parse(localStorage.getItem('patient_session') || 'null');
+      return s && s.token && !s.admin_preview ? s.token : null;
+    } catch (e) { return null; }
+  },
+
+  /** Appel Edge Function patient-push (abonnements push d'un patient) */
+  async _patientPush(action, subscription) {
+    const resp = await fetch(SUPABASE_URL + '/functions/v1/patient-push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'apikey': SUPABASE_ANON_KEY },
+      body: JSON.stringify({ token: this._patientToken(), action, subscription })
+    });
+    if (!resp.ok) throw new Error('patient-push ' + resp.status);
+    return await resp.json();
   },
 
   /** Helper interne : POST vers send-push */
   async _invokeSendPush(payload) {
+    // Soignant connecté : son JWT. Patient : jeton signé dans le corps (patient_token).
+    // La clé publique seule est refusée par send-push (401).
+    let bearer = SUPABASE_ANON_KEY;
+    const { data: sess } = await sb.auth.getSession();
+    if (sess && sess.session && sess.session.access_token) bearer = sess.session.access_token;
+    else if (this._patientToken()) payload = Object.assign({}, payload, { patient_token: this._patientToken() });
     const resp = await fetch(SUPABASE_URL + '/functions/v1/send-push', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + bearer,
         'apikey': SUPABASE_ANON_KEY
       },
       body: JSON.stringify(payload)

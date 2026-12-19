@@ -62,7 +62,7 @@ Le plan `docs/superpowers/plans/2026-06-18-tailwind-precompile.md` est **clos** 
 - [ ] 🔴 Fermer l'INSERT client sur `profiles` + inscription publique : branche `wonderful-colden` (v4.54) + v43 — voir « En cours ».
 - [ ] 🟡 Mode tuteur `extern/?preview=tuteur` (`extern/index.html` ~l.789) accepte ide/pharmacien/psychologue/secrétaire,
   la doc dit « médecin/admin » → **décision JC** : restreindre le code ou corriger la doc.
-- [ ] 🟠 `push_subscriptions` : SELECT/UPDATE/DELETE `true` pour public.
+- [~] 🟠 `push_subscriptions` + `send-push` ouvert à la clé publique : **v4.55 / v45 (PR en cours, 2026-12-19)** — `patient-login`, `patient-push`, `send-push` authentifié. Reste (point 3b) : policies `public` des autres tables du patient à migrer vers un rôle `patient_app` signé (JWT), puis fermer `patients_select_all`.
 - [~] 🔴 **Lot 0 audit Gemini (2026-12-19, branche `claude/project-thread-oh61bq`)** : migration v44 (policies `FOR ALL true` sur push_last_message*/push_reminders_sent*) **exécutée le 2026-12-19** ; clé privée VAPID publiée dans `SETUP_PUSH.md` → **rotation faite le 2026-12-19** (secrets Supabase + clé publique dans les pages, `push_subscriptions` vidée ; SW `usca-v4.53.1`) ; mot de passe PdS publié → **à changer** ; `_headers` + `_redirects` (fichiers internes bloqués).
 - [ ] 🟠 `contenus_partages` SELECT/INSERT `true` — risque déjà accepté (DECISIONS v4.42), à réévaluer.
 - [x] ✅ 2026-09-22 — v41 exécutée (bloc 1 et 2 par JC, VACUUM par Claude) : **BDD 288 Mo → 20 Mo**, job `usca-purge-cron-history` (03:15 UTC) actif. Était : BDD 288 Mo dont 101 Mo `cron.job_run_details` (218 k lignes depuis avril, cron à la minute,

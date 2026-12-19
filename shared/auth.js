@@ -177,7 +177,30 @@ window.auth = {
       throw new Error(`Trop de tentatives. Réessayez dans ${remaining}s`);
     }
 
-    const patient = await db.getPatientByRoom(room.trim(), dob);
+    // Vérification côté serveur (Edge Function patient-login) : chambre + date de
+    // naissance ne sont plus comparées dans le navigateur, et le serveur limite
+    // aussi les essais par IP. Renvoie le patient + un jeton signé (30 jours).
+    let patient = null, token = null, tokenExpires = null;
+    try {
+      const res = await fetch(SUPABASE_URL + '/functions/v1/patient-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'apikey': SUPABASE_ANON_KEY },
+        body: JSON.stringify({ room: room.trim(), dob })
+      });
+      if (res.status === 429) {
+        const b = await res.json().catch(() => ({}));
+        throw new Error(b.error || 'Trop de tentatives. Réessayez dans quelques minutes');
+      }
+      if (res.ok) {
+        const b = await res.json();
+        patient = b.patient; token = b.token; tokenExpires = b.expires;
+      } else if (res.status !== 401 && res.status !== 400) {
+        throw new Error('Connexion impossible pour le moment. Réessayez.');
+      }
+    } catch (e) {
+      if (e instanceof TypeError) throw new Error('Connexion impossible — vérifiez votre réseau');
+      throw e;
+    }
     if (!patient) {
       auth._patientAttempts++;
       if (auth._patientAttempts >= 3) {
@@ -197,7 +220,8 @@ window.auth = {
       chambre: patient.numero_chambre,
       programme_id: patient.programme_id,
       substance: patient.substance_principale,
-      expires: Date.now() + 30 * 24 * 60 * 60 * 1000 // 30 jours
+      token: token,
+      expires: tokenExpires || (Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 jours
     }));
     return patient;
   },
@@ -208,6 +232,12 @@ window.auth = {
     if (!cached) return null;
     const session = JSON.parse(cached);
     if (session.expires && Date.now() > session.expires) {
+      localStorage.removeItem('patient_session');
+      return null;
+    }
+    // Session sans jeton signé (ancienne version) : reconnexion obligatoire,
+    // sauf aperçu admin (« Voir comme patient », session soignant)
+    if (!session.token && !session.admin_preview) {
       localStorage.removeItem('patient_session');
       return null;
     }

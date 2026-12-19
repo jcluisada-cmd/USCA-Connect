@@ -236,6 +236,7 @@ Anti-doublon messages staff.
 | v42 | 2026-09-28 | `profiles` : UPDATE soi-même ou admin + trigger `usca_profiles_protect` (role/is_admin/email réservés admin) + INSERT `profiles_insert_self` ; RPC `reset_externe_data(uuid)` (bouton ↺ Mon externe) |
 | v43 | 2026-09-28 | `profiles` : suppression des policies INSERT (`profiles_insert_self`, `profiles_insert_auth`) — création de compte côté serveur (`/api/create-user`, service_role) ; + désactiver « Allow new users to sign up » |
 | v44 | 2026-12-19 | Lot 0 sécurité : suppression des 4 policies `FOR ALL USING (true)` sur `push_last_message(_staff)` et `push_reminders_sent(_groupe)` (écriture réservée au service_role des Edge Functions ; SELECT public conservé pour le SW). v43 réservée à la branche comptes. **Exécutée le 2026-12-19.** |
+| v45 | 2026-12-19 | `push_subscriptions` : policies `public` supprimées, remplacées par 4 policies `authenticated` (ses propres lignes, `profile_id = auth.uid()`) ; table `patient_login_attempts` (RLS sans policy, service_role). Écriture patient via Edge Function `patient-push`. **À exécuter après déploiement des fonctions + client v4.55.** |
 
 ---
 
