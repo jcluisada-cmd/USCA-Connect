@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usca-v4.57';
+const CACHE_NAME = 'usca-v4.58';
 
 // ── Configuration Push (partagé avec patient/index.html) ──
 const SUPABASE_URL_BASE = 'https://pydxfoqxgvbmknzjzecn.supabase.co';
@@ -83,11 +83,10 @@ const LOCAL_ASSETS = [
 ];
 
 // Domaines à ne jamais cacher (API, temps réel)
+// '/api/' couvre toutes les Cloudflare Functions (delete-user, slack, et les futures)
 const NETWORK_ONLY = [
   'supabase.co',
-  '/api/slack',
-  '/api/delete-user',
-  '/api/create-user'
+  '/api/'
 ];
 
 // Chemins network-first sans écriture en cache (manifests qui changent souvent côté serveur)
@@ -123,9 +122,8 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
       Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim()) // dans waitUntil : l'activation attend la prise de contrôle
   );
-  self.clients.claim();
 });
 
 // ── FETCH : stratégie différente selon le type de requête ──
@@ -134,6 +132,9 @@ self.addEventListener('fetch', e => {
 
   // Ignorer les schémas non-http (chrome-extension://, etc.) : non cachables
   if (!url.startsWith('http')) return;
+
+  // Requêtes non-GET (POST, PUT…) : jamais servies ni écrites en cache → navigateur direct
+  if (e.request.method !== 'GET') return;
 
   // Requêtes API/Realtime → toujours réseau, jamais de cache
   if (NETWORK_ONLY.some(domain => url.includes(domain))) {
@@ -154,12 +155,16 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(e.request)
         .then(resp => {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+          // Ne cacher que les réponses valides (pas une 404/500 qui remplacerait la bonne page)
+          if (resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+          }
           return resp;
         })
         .catch(() =>
-          caches.match(e.request)
+          // ignoreSearch : /admin/?patient=… ou ?embedded=true doivent retrouver la page pré-cachée
+          caches.match(e.request, { ignoreSearch: true })
             .then(r => r || caches.match('./index.html'))
             .then(r => r || caches.match('./'))
         )

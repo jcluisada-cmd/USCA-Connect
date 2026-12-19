@@ -1081,7 +1081,9 @@ const loginForm = document.getElementById('login-form');
 const loginError = document.getElementById('login-error');
 const btnLogin = document.getElementById('btn-login');
 
-loginForm.addEventListener('submit', async () => {
+loginForm.addEventListener('submit', async (e) => {
+  if (e && e.preventDefault) e.preventDefault();
+  if (btnLogin.disabled) return; // anti double soumission (submit natif + relais click)
   const email = document.getElementById('input-email').value.trim();
   const password = document.getElementById('input-password').value;
   if (!email || !password) { showLoginError('Veuillez remplir tous les champs'); return; }
@@ -1101,7 +1103,9 @@ loginForm.addEventListener('submit', async () => {
   }
 });
 
-btnLogin.addEventListener('click', () => loginForm.dispatchEvent(new Event('submit')));
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+btnLogin.addEventListener('click', (e) => { e.preventDefault(); loginForm.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 function showLoginError(msg) {
   loginError.textContent = msg;
@@ -1113,7 +1117,8 @@ let loadedPatients = [];
 let loadedAlertes = [];
 let loadedPermissions = [];
 let loadedMessagesPatients = []; // messages envoyés par patients (cree_par null), pour badge non-lu carte dashboard
-let currentProfile = null;
+// `var` (et non `let`) : l'iframe Toolbox lit window.parent.currentProfile pour filtrer les modules par rôle
+var currentProfile = null;
 
 // ── Afficher l'app admin ──
 function showAdminApp(profile) {
@@ -1844,7 +1849,7 @@ document.getElementById('btn-view-as-patient').addEventListener('click', functio
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
   // Injecter une session patient temporaire dans localStorage
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id,
     prenom: p.prenom,
     chambre: p.numero_chambre,
@@ -1861,7 +1866,7 @@ document.getElementById('btn-view-as-patient').addEventListener('click', functio
 document.getElementById('btn-export-pdf-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -1873,7 +1878,7 @@ document.getElementById('btn-export-pdf-admin').addEventListener('click', functi
 document.getElementById('btn-export-html-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -2022,7 +2027,7 @@ function renderPostcureStatut(patient) {
         try {
           await db.updatePostcureStatut(patient.id, k, this.checked);
           patient.postcure_statut = patient.postcure_statut || {};
-          if (this.checked) { patient.postcure_statut[k] = new Date().toISOString().split('T')[0]; }
+          if (this.checked) { patient.postcure_statut[k] = window.localDateStr(); }
           else { delete patient.postcure_statut[k]; }
           renderPostcureStatut(patient);
         } catch(e) { console.warn(e); this.checked = !this.checked; }

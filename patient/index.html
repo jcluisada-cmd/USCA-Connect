@@ -845,7 +845,9 @@ function createEl(tag, classes, text) {
 var loginForm = document.getElementById('login-form');
 var btnLogin = document.getElementById('btn-login');
 
-loginForm.addEventListener('submit', async function() {
+loginForm.addEventListener('submit', async function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (btnLogin.disabled) return; // anti double soumission (submit natif + relais click)
   var room = document.getElementById('input-room').value.trim();
   var dob = document.getElementById('input-dob').value;
   if (!room || !dob) { showError('Veuillez remplir tous les champs'); return; }
@@ -859,7 +861,9 @@ loginForm.addEventListener('submit', async function() {
   } catch (err) { showError(err.message); }
   finally { btnLogin.disabled = false; btnLogin.textContent = 'Se connecter'; }
 });
-btnLogin.addEventListener('click', function() { loginForm.dispatchEvent(new Event('submit')); });
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+btnLogin.addEventListener('click', function(e) { e.preventDefault(); loginForm.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 function showError(msg) {
   var el = document.getElementById('login-error');
@@ -3345,7 +3349,7 @@ function showChambreBandeau(nouvelleChambre, session) {
     b.remove();
     // Mettre à jour le localStorage
     session.chambre = nouvelleChambre;
-    localStorage.setItem('patient_session', JSON.stringify(session));
+    (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify(session));
   });
   b.appendChild(close);
 

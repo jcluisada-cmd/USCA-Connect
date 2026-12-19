@@ -206,12 +206,14 @@ tabStaff.addEventListener('click', function() {
 });
 
 // ── Login Patient ──
-formPatient.addEventListener('submit', async function() {
+formPatient.addEventListener('submit', async function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var btn = document.getElementById('btn-patient-login');
+  if (btn.disabled) return; // anti double soumission (submit natif + relais click)
   var room = document.getElementById('patient-room').value.trim();
   var dob = getPatientDob();
   if (!room || !dob) { showError('Veuillez remplir tous les champs'); return; }
 
-  var btn = document.getElementById('btn-patient-login');
   btn.disabled = true; btn.textContent = 'Connexion...';
   loginError.classList.add('hidden');
 
@@ -219,21 +221,25 @@ formPatient.addEventListener('submit', async function() {
     var patient = await auth.loginPatient(room, dob);
     // Rediriger vers le module patient (qui détectera la session)
     window.location.href = 'patient/';
+    // Succès : le bouton reste désactivé pendant la redirection
   } catch(err) {
     showError(err.message);
-  } finally {
     btn.disabled = false; btn.textContent = 'Se connecter';
   }
 });
-document.getElementById('btn-patient-login').addEventListener('click', function() { formPatient.dispatchEvent(new Event('submit')); });
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+document.getElementById('btn-patient-login').addEventListener('click', function(e) { e.preventDefault(); formPatient.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 // ── Login Soignant ──
-formStaff.addEventListener('submit', async function() {
+formStaff.addEventListener('submit', async function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var btn = document.getElementById('btn-staff-login');
+  if (btn.disabled) return; // anti double soumission (submit natif + relais click)
   var id = document.getElementById('staff-id').value.trim();
   var pwd = document.getElementById('staff-pwd').value;
   if (!id || !pwd) { showError('Veuillez remplir tous les champs'); return; }
 
-  var btn = document.getElementById('btn-staff-login');
   btn.disabled = true; btn.textContent = 'Connexion...';
   loginError.classList.add('hidden');
 
@@ -243,23 +249,27 @@ formStaff.addEventListener('submit', async function() {
   try {
     var profile = await auth.loginStaff(email, pwd);
     // Stocker la session unifiée
-    localStorage.setItem('usca_session', JSON.stringify({
-      type: 'staff',
-      profile: profile
-    }));
+    try {
+      localStorage.setItem('usca_session', JSON.stringify({
+        type: 'staff',
+        profile: profile
+      }));
+    } catch (storageErr) { console.warn('[USCA] usca_session non persistée', storageErr); }
     // Rediriger : étudiantes IDE → livret, externes → QCM, autres soignants → dashboard admin
     var dest = 'admin/';
     if (profile.role === 'etudiant_ide') dest = 'etudiant/';
     else if (profile.role === 'externe') dest = 'extern/';
     else if (profile.role === 'pds') dest = 'pds/';
     window.location.href = dest;
+    // Succès : le bouton reste désactivé pendant la redirection
   } catch(err) {
     showError(err.message);
-  } finally {
     btn.disabled = false; btn.textContent = 'Se connecter';
   }
 });
-document.getElementById('btn-staff-login').addEventListener('click', function() { formStaff.dispatchEvent(new Event('submit')); });
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+document.getElementById('btn-staff-login').addEventListener('click', function(e) { e.preventDefault(); formStaff.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 function showError(msg) {
   loginError.textContent = msg;

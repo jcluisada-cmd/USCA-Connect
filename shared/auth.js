@@ -88,10 +88,10 @@ window.auth = {
 
   /** Déconnexion soignant — révoque le token de cet appareil */
   async logoutStaff() {
-    var token = localStorage.getItem('usca-device-token');
+    var token = window.safeStorage.getItem('usca-device-token');
     if (token) {
       try { await sb.from('device_tokens').delete().eq('token', token); } catch(e) {}
-      localStorage.removeItem('usca-device-token');
+      window.safeStorage.removeItem('usca-device-token');
     }
     await sb.auth.signOut();
     sessionStorage.removeItem('staff_profile');
@@ -123,7 +123,7 @@ window.auth = {
   async _registerDevice(userId) {
     var MAX_DEVICES = 5;
     // Vérifier si un token existe déjà pour cet appareil
-    var existingToken = localStorage.getItem('usca-device-token');
+    var existingToken = window.safeStorage.getItem('usca-device-token');
     if (existingToken) {
       // Mettre à jour la date d'utilisation
       await sb.from('device_tokens').update({ derniere_utilisation: new Date().toISOString() }).eq('token', existingToken);
@@ -140,7 +140,7 @@ window.auth = {
     await sb.from('device_tokens').insert({
       user_id: userId, token: token, appareil: auth._getDeviceLabel(), expires_at: expiresAt.toISOString()
     });
-    localStorage.setItem('usca-device-token', token);
+    window.safeStorage.setItem('usca-device-token', token);
   },
 
   /** Vérifie si un soignant est connecté, retourne le profil ou null */
@@ -148,8 +148,8 @@ window.auth = {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return null;
     // Vérifier si le profil est en cache
-    const cached = sessionStorage.getItem('staff_profile');
-    if (cached) return JSON.parse(cached);
+    const cached = window.safeJsonParse(sessionStorage.getItem('staff_profile'));
+    if (cached) return cached;
     // Sinon le récupérer
     try {
       const profile = await db.getProfile(session.user.id);
@@ -214,7 +214,7 @@ window.auth = {
     // Succès — reset compteur et stocker en session persistante (30 jours)
     auth._patientAttempts = 0;
     // On ne stocke que l'ID et le prénom (pas de PII sensible)
-    localStorage.setItem('patient_session', JSON.stringify({
+    window.safeStorage.setItem('patient_session', JSON.stringify({
       id: patient.id,
       prenom: patient.prenom,
       chambre: patient.numero_chambre,
@@ -228,11 +228,14 @@ window.auth = {
 
   /** Récupère la session patient ou null (vérifie expiration) */
   getPatientSession() {
-    const cached = localStorage.getItem('patient_session');
-    if (!cached) return null;
-    const session = JSON.parse(cached);
+    const session = window.safeJsonParse(window.safeStorage.getItem('patient_session'));
+    if (!session || typeof session !== 'object') {
+      // Absente ou corrompue → on purge pour repartir proprement
+      window.safeStorage.removeItem('patient_session');
+      return null;
+    }
     if (session.expires && Date.now() > session.expires) {
-      localStorage.removeItem('patient_session');
+      window.safeStorage.removeItem('patient_session');
       return null;
     }
     // Session sans jeton signé (ancienne version) : reconnexion obligatoire,
@@ -246,7 +249,7 @@ window.auth = {
 
   /** Déconnexion patient */
   logoutPatient() {
-    localStorage.removeItem('patient_session');
+    window.safeStorage.removeItem('patient_session');
   },
 
   // ════════════════ PIN LOCK (soignants) ════════════════
@@ -265,12 +268,12 @@ window.auth = {
   /** Enregistre un PIN hashé */
   async setPin(pin) {
     const hash = await auth.hashPin(pin);
-    localStorage.setItem('usca_pin_hash', hash);
+    window.safeStorage.setItem('usca_pin_hash', hash);
   },
 
   /** Vérifie un PIN */
   async verifyPin(pin) {
-    const stored = localStorage.getItem('usca_pin_hash');
+    const stored = window.safeStorage.getItem('usca_pin_hash');
     if (!stored) return true; // Pas de PIN configuré
     const hash = await auth.hashPin(pin);
     return hash === stored;
@@ -278,7 +281,7 @@ window.auth = {
 
   /** PIN configuré ? */
   hasPin() {
-    return !!localStorage.getItem('usca_pin_hash');
+    return !!window.safeStorage.getItem('usca_pin_hash');
   },
 
   // ════════════════ INACTIVITÉ ════════════════
