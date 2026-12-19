@@ -28,14 +28,7 @@ Le plan `docs/superpowers/plans/2026-06-18-tailwind-precompile.md` est **clos** 
 
 ## En cours
 
-- ⚠️ **Création des comptes soignants côté serveur — fini mais NON fusionné.** Branche
-  `claude/wonderful-colden-130189` (poussée sur origin), commit `0f35156`, numérotée « v4.52 » alors que
-  v4.52 est déjà prise sur `main` (Toolbox) → à rebaser sur `main` et renuméroter **v4.54** (SW `usca-v4.54`).
-  Contenu : `functions/api/create-user.js` (JWT + `is_admin` vérifiés, API admin Supabase, rollback),
-  `auth.createStaff()` remplace `registerStaff` (`shared/auth.js`, `admin/index.html`),
-  `migrations/supabase-migration-v43.sql` (supprime `profiles_insert_self`) — **v43 NON exécutée**
-  (policy encore présente en BDD le 2026-09-28) ; ordre : déployer la v4.54, tester une création de compte, PUIS v43,
-  PUIS désactiver « Allow new users to sign up » dans Supabase Auth (voir `DB_SCHEMA.md` sur la branche).
+- **Création des comptes soignants côté serveur — v4.54, PR en cours (2026-12-19)** : `functions/api/create-user.js`, `auth.createStaff()`, migration v43 (supprime `profiles_insert_self`). Ordre : merger/déployer, tester une création de compte, PUIS exécuter v43, PUIS désactiver « Allow new users to sign up » (Supabase Auth).
 - **Plan `2026-09-28-toolbox-qcm-fixes.md`** : lot A ✅ (v4.52), lot B ✅ (v4.53), **lot C (contenu QCM
   EDN) à faire** — corrections factuelles/actualisations/re-mélange des options, **validation clinique JC
   requise avant commit** (générer un diff lisible avant/après).

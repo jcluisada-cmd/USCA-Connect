@@ -1,6 +1,6 @@
 # USCA Connect — Référence projet
 
-> **Version courante** : v4.53 (2026-09-28) — module Externe : 4 bugs QCM corrigés (reprise session complète, bouton Suivant, carte Signalements, filtre `user_id` mode tuteur) (SW `usca-v4.53`).
+> **Version courante** : v4.54 (2026-12-19) — création des comptes soignants côté serveur (`/api/create-user`), migration v43, inscriptions publiques Supabase à fermer (SW `usca-v4.54`).
 > Détail de cette release et des précédentes : `CHANGELOG.md` (1 ligne/version), `CLAUDE_ARCHIVE.md` §B (détail).
 > **État actuel, backlog, git** : `.claude/context/STATE.md`. **Décisions passées** : `.claude/context/DECISIONS.md`. **Reprise de session** : `.claude/context/HANDOFF.md`.
 
@@ -46,7 +46,7 @@ Développeur principal : **Dr JC Luisada**, psychiatre addictologue à l'USCA.
 | **URL production** | https://usca-connect.pages.dev |
 | **Hébergement** | Cloudflare Pages (auto-deploy sur `git push main`) |
 | **BDD & Auth** | Supabase — pydxfoqxgvbmknzjzecn.supabase.co |
-| **Service Worker** | `usca-v4.53` |
+| **Service Worker** | `usca-v4.54` |
 | **Client Git** | GitHub Desktop |
 | **Chemin local** | `C:\Users\jclui\Documents\USCA-Connect\` |
 | **Mot de passe staff commun** | `usca_c15` |
@@ -93,7 +93,8 @@ USCA-Connect/
 ├── data/                       ← Base QCM EDN (lazy-loaded)
 ├── postcure/                   ← Module post-cure (volets séparés)
 ├── shared/                     ← Modules JS partagés (supabase, auth, planning, fiches, etc.)
-├── functions/api/delete-user.js ← Cloudflare Function proxy suppression compte
+├── functions/api/delete-user.js ← Cloudflare Function proxy suppression compte (admin)
+├── functions/api/create-user.js ← Cloudflare Function création compte soignant (admin, v4.54)
 ├── fiches-traitements/         ← 30 fiches patient HTML + 8 fiches expert (HTML + PDF)
 ├── fiches-substances/          ← 16 fiches HTML d'information substances
 ├── ressources_doc/             ← Ressources Toolbox manifest-driven (index.json)
@@ -117,6 +118,7 @@ USCA-Connect/
 | **Soignant** | prenom.nom + mot de passe → Supabase Auth (email @aphp.fr) | localStorage, session Supabase |
 
 - Admin : champ `is_admin` boolean séparé du rôle métier
+- **Création de compte soignant** : uniquement par un admin via `POST /api/create-user` (JWT validé + `is_admin`, API admin Supabase avec `email_confirm: true`, profil inséré en service_role). **Inscriptions publiques désactivées** dans Supabase (Authentication → Sign In / Providers → « Allow new users to sign up » décoché) — ne jamais réintroduire `sb.auth.signUp` côté client.
 - Mode dev : triple-tap sur le logo
 - Auto-redirect si session existante
 - Rôles métier : `medecin`, `ide`, `psychologue`, `pharmacien`, `secretaire`, `externe`, `etudiant_ide`, `pds` (Poste de Soins infirmier — compte partagé)
