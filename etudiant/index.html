@@ -677,6 +677,11 @@ function downloadLivret() {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
 }
+
+// Service Worker : offline + mises à jour du cache (comme admin/, extern/, patient/)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('../sw.js').catch(function(){});
+}
 </script>
 </body>
 </html>

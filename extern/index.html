@@ -1283,7 +1283,7 @@ document.getElementById('btn-back-patients').addEventListener('click', function(
 document.getElementById('btn-view-as-patient').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -1294,7 +1294,7 @@ document.getElementById('btn-view-as-patient').addEventListener('click', functio
 document.getElementById('btn-export-pdf-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -1305,7 +1305,7 @@ document.getElementById('btn-export-pdf-admin').addEventListener('click', functi
 document.getElementById('btn-export-html-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true

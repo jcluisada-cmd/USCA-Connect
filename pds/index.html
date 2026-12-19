@@ -140,10 +140,8 @@
       window.location.href = '../';
     });
 
-    document.getElementById('btn-theme').addEventListener('click', function() {
-      if (window.theme && typeof window.theme.toggle === 'function') window.theme.toggle();
-      else document.documentElement.classList.toggle('dark');
-    });
+    // Bouton thème : le listener est déjà posé par shared/theme.js (bascule + persistance).
+    // Un 2e listener ici annulait la bascule (double toggle → aucun effet visible).
 
     document.getElementById('btn-appel-medecins').addEventListener('click', appelerMedecins);
 
@@ -1105,6 +1103,11 @@
     document.body.appendChild(overlay);
     input.focus();
     input.select();
+  }
+
+  // Service Worker : offline + mises à jour du cache (comme admin/, extern/, patient/)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('../sw.js').catch(function(){});
   }
 
   </script>
