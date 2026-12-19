@@ -1,0 +1,14 @@
+# En-têtes HTTP Cloudflare Pages (racine) — lot 0 sécurité (2026-12-19)
+# Doc : https://developers.cloudflare.com/pages/configuration/headers/
+# NB : metaboscope/dist/_headers n'est lu que si MetaboScope est déployé seul ;
+# ici seul ce fichier racine s'applique.
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Le Service Worker doit toujours être revalidé, sinon une nouvelle version
+# (CACHE_NAME incrémenté) peut rester bloquée dans le cache HTTP.
+/sw.js
+  Cache-Control: no-cache

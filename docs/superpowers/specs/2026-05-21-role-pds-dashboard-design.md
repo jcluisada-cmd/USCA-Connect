@@ -66,7 +66,7 @@ USCA-Connect/
 |---|---|
 | Login (prenom.nom) | `pds.usca` |
 | Email Supabase | `pds.usca@aphp.fr` |
-| Mot de passe | `usca_pds` |
+| Mot de passe | *(hors dépôt)* |
 | Rôle | `pds` |
 | `is_admin` | `false` |
 

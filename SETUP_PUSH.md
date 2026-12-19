@@ -69,17 +69,17 @@
 
 ---
 
-## 🔑 Clés VAPID (générées 2026-04-23)
+## 🔑 Clés VAPID (rotation du 2026-12-19 — l'ancienne paire du 2026-04-23 était compromise)
 
 - **Publique** (`patient/index.html` → `VAPID_PUBLIC_KEY`, partagée avec tout le monde) :
   ```
-  BKomckT8drI5ai09njWpOnZG0Dt9A9mMxtr71KTeB43oQ8c6n0pUv5OcsxQaSLXnYp4a95GB9rC2LFNsnLZn6Q4
+  BJXKhwW-aJBlOddyclXt72TXFp_S4nithT0nBkzTYiS7AfZRXW5ZcsxYONC7dkuScIXS5KfIE9J_JmLK6_reqXM
   ```
 
-- **Privée** (secret Supabase, **JAMAIS en Cloudflare Pages**) :
-  ```
-  lfoamm6eSxJGaoRN6U4ca0pSOXgldwhhQyuSkJWXF4M
-  ```
+- **Privée** (secret Supabase `VAPID_PRIVATE_KEY`, **JAMAIS en Cloudflare Pages ni dans le dépôt**) :
+  uniquement dans Supabase → Edge Functions → Secrets. Ancienne clé (publiée dans ce fichier jusqu'au 2026-12-19) révoquée.
+  Après rotation, `push_subscriptions` a été vidée : chaque appareil doit réactiver les notifications.
+  Génération : `node -e` avec `crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'})` ou `npx web-push generate-vapid-keys`.
 
 ---
 

@@ -6,3 +6,16 @@
 /Capture*.jpg
 
 .superpowers/
+
+# Config Claude Code locale (permissions de la machine) — ne jamais committer
+**/settings.local.json
+.claude/launch.json
+
+# Secrets / environnements locaux
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.dev.vars
+.wrangler/

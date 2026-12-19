@@ -110,7 +110,7 @@ Vérifié via `list_tables` : `public.cushman_scores` et `public.transmissions` 
 
 Supabase Dashboard → Authentication → Users → Add user → Create new user :
 - Email : `pds.usca@aphp.fr`
-- Password : `usca_pds`
+- Password : *(hors dépôt)*
 - Auto Confirm User : ☑
 
 Noter l'UUID généré.
@@ -160,7 +160,7 @@ else if (role === 'pds') {
 
 - [ ] **Step 3 : Tester en navigateur**
 
-Login `pds.usca@aphp.fr` / `usca_pds` → redirect vers `/pds/` (404 attendu, pas encore créé).
+Login `pds.usca@aphp.fr` / *(mot de passe)* → redirect vers `/pds/` (404 attendu, pas encore créé).
 
 - [ ] **Step 4 : Commit**
 
@@ -699,7 +699,7 @@ git commit -m "chore(sw): bump CACHE_NAME → usca-v4.39 + nouveaux assets /pds/
 - [ ] **Step 1** : `DB_SCHEMA.md` — ajouter les 2 nouvelles tables + ligne v38 dans la table d'historique
 - [ ] **Step 2** : `MODULES.md` — nouvelle section « Module Poste de Soins (`/pds/`) »
 - [ ] **Step 3** : `CLAUDE.md`
-  - §2 Infrastructure : ajouter `pds.usca` / `usca_pds` / email
+  - §2 Infrastructure : ajouter `pds.usca` / email
   - §4 : ajouter rôle métier `pds`
   - §6 État actuel : sous-section « Module PdS »
   - Version courante → v4.39 ; Service Worker → `usca-v4.39`

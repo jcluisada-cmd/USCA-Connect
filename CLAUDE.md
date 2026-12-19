@@ -50,8 +50,8 @@ Développeur principal : **Dr JC Luisada**, psychiatre addictologue à l'USCA.
 | **Client Git** | GitHub Desktop |
 | **Chemin local** | `C:\Users\jclui\Documents\USCA-Connect\` |
 | **Mot de passe staff commun** | `usca_c15` |
-| **Compte PdS partagé** | `usca.pds@aphp.fr` / `usca_pds` (login : `usca.pds`, rôle `pds`) |
-| **Admin UUID JC** | `d3ad2d4b-d3d8-41f8-a494-b7bf55b79e87` (jc.luisada@gmail.com, role=medecin, is_admin=true) |
+| **Compte PdS partagé** | `usca.pds@aphp.fr` (login : `usca.pds`, rôle `pds`) — mot de passe hors dépôt |
+| **Compte admin JC** | role=medecin, is_admin=true (UUID : voir `profiles` dans Supabase) |
 
 ### Charte graphique V2
 | Rôle | Couleur | Hex |
