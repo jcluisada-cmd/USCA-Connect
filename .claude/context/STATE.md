@@ -49,7 +49,7 @@ Le plan `docs/superpowers/plans/2026-06-18-tailwind-precompile.md` est **clos** 
 - Worktrees locaux `recursing-nobel-44d482` (détaché, = v4.52 fusionnée), `wonderful-colden-130189` (sa branche est poussée),
   `vigorous-almeida-b6f5e3` (= main) : tous propres, rien de non poussé → archivables.
 - Non commités volontairement (config locale, non applicatif) : `.claude/settings.local.json`,
-  `.claude/launch.json`.
+  `.claude/launch.json` — désormais dans `.gitignore` (étaient en fait suivis jusqu'au lot 0, 2026-12-19).
 - `git push`/`fetch` affichent `failed to delete '.git/worktrees/unruffled-euclid-4c2c65':
   Permission denied` — résidu de worktree verrouillé, sans impact (push OK). Nettoyage :
   `git worktree prune` après fermeture des processus qui tiennent le dossier.
@@ -70,6 +70,7 @@ Le plan `docs/superpowers/plans/2026-06-18-tailwind-precompile.md` est **clos** 
 - [ ] 🟡 Mode tuteur `extern/?preview=tuteur` (`extern/index.html` ~l.789) accepte ide/pharmacien/psychologue/secrétaire,
   la doc dit « médecin/admin » → **décision JC** : restreindre le code ou corriger la doc.
 - [ ] 🟠 `push_subscriptions` : SELECT/UPDATE/DELETE `true` pour public.
+- [ ] 🔴 **Lot 0 audit Gemini (2026-12-19, branche `claude/project-thread-oh61bq`)** : migration v44 (policies `FOR ALL true` sur push_last_message*/push_reminders_sent*) **à exécuter après merge** ; clé privée VAPID publiée dans `SETUP_PUSH.md` (historique Git + site) → **rotation VAPID à faire** ; mot de passe PdS publié → **à changer** ; `_headers` + `_redirects` (fichiers internes bloqués).
 - [ ] 🟠 `contenus_partages` SELECT/INSERT `true` — risque déjà accepté (DECISIONS v4.42), à réévaluer.
 - [x] ✅ 2026-09-22 — v41 exécutée (bloc 1 et 2 par JC, VACUUM par Claude) : **BDD 288 Mo → 20 Mo**, job `usca-purge-cron-history` (03:15 UTC) actif. Était : BDD 288 Mo dont 101 Mo `cron.job_run_details` (218 k lignes depuis avril, cron à la minute,
   jamais purgé) + 168 Mo de bloat `net._http_response`. Fix : purge >7 j + job de purge planifié +

@@ -1,0 +1,34 @@
+# Blocage des fichiers internes servis par erreur (lot 0 sécurité, 2026-12-19).
+# Cloudflare Pages publie tout le dépôt : documentation projet, migrations SQL et
+# config Claude étaient lisibles publiquement. _headers ne peut pas changer un
+# code de statut et _redirects n'accepte pas 404 → on redirige vers l'accueil.
+# Doc : https://developers.cloudflare.com/pages/configuration/redirects/
+# ⚠️ Nouveau fichier .md ajouté à la racine ou dans metaboscope/ → l'ajouter ici.
+
+# Documentation projet (racine)
+/CHANGELOG.md                 /  301
+/CLAUDE.md                    /  301
+/CLAUDE_ARCHIVE.md            /  301
+/DB_SCHEMA.md                 /  301
+/LIVRET_IFSI_IMPLEMENTATION.md /  301
+/MASTER_PROMPT_EEG_ECT.md     /  301
+/METABOSCOPE_APP.md           /  301
+/METABOSCOPE_INTEGRATION.md   /  301
+/MODULES.md                   /  301
+/SETUP_PUSH.md                /  301
+
+# Documentation MetaboScope / post-cure
+/metaboscope/CLAUDE.md                          /  301
+/metaboscope/DATA_SCHEMA.md                     /  301
+/metaboscope/INSTRUCTIONS_PROJET_METABOSCOPE.md /  301
+/metaboscope/SETUP.md                           /  301
+/metaboscope/src/data/warnings.md               /  301
+/module_post-cure/README.md                     /  301
+
+# Dossiers internes (dynamiques, après les statiques)
+/migrations/*            /  301
+/.claude/*               /  301
+/data/.claude/*          /  301
+/docs/*                  /  301
+/metaboscope/docs/*      /  301
+/supabase/*              /  301

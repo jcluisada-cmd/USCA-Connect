@@ -76,10 +76,9 @@
   BKomckT8drI5ai09njWpOnZG0Dt9A9mMxtr71KTeB43oQ8c6n0pUv5OcsxQaSLXnYp4a95GB9rC2LFNsnLZn6Q4
   ```
 
-- **Privée** (secret Supabase, **JAMAIS en Cloudflare Pages**) :
-  ```
-  lfoamm6eSxJGaoRN6U4ca0pSOXgldwhhQyuSkJWXF4M
-  ```
+- **Privée** (secret Supabase `VAPID_PRIVATE_KEY`, **JAMAIS en Cloudflare Pages ni dans le dépôt**) :
+  stockée uniquement dans Supabase → Edge Functions → Secrets. Ancienne valeur retirée du dépôt
+  le 2026-12-19 (lot 0 sécurité) car publiée en clair → **rotation de la paire VAPID requise**.
 
 ---
 

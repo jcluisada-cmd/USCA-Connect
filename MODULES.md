@@ -22,7 +22,7 @@
 Routing par rôle :
 - `role='externe'` → `/extern/`
 - `role='etudiant_ide'` → `/etudiant/`
-- `role='pds'` → `/pds/` (v4.39, compte partagé `usca.pds@aphp.fr` / `usca_pds`)
+- `role='pds'` → `/pds/` (v4.39, compte partagé `usca.pds@aphp.fr`)
 - autres rôles soignants → `/admin/`
 
 ---
@@ -31,7 +31,7 @@ Routing par rôle :
 
 Sous-app pour l'équipe IDE du Poste de Soins infirmier (24/7, 1 IDE en poste, en charge de tous les patients hospitalisés).
 
-**Auth** : compte unique partagé `usca.pds@aphp.fr` / `usca_pds` (login : `usca.pds`), rôle `pds`. Pas de signature nominale du Cushman (timestamp = seule traçabilité).
+**Auth** : compte unique partagé `usca.pds@aphp.fr` (login : `usca.pds`, mot de passe hors dépôt), rôle `pds`. Pas de signature nominale du Cushman (timestamp = seule traçabilité).
 
 **Home** :
 - Topbar indigo : titre + horloge + bouton « 🔔 Appeler médecins USCA » (push à tous les médecins via `send-push`) + toggle dark/light + logout

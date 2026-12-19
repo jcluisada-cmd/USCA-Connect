@@ -233,6 +233,7 @@ Anti-doublon messages staff.
 | v40 | 2026-05-29 | `contenus_partages.modifie_le` + policy `contenus_update_own` + DELETE resserré `contenus_delete_own` (chacun modifie/supprime ses propres messages) |
 | v41 | 2026-09-22 | Purge `cron.job_run_details` + job quotidien + `VACUUM FULL net._http_response` (journaux techniques) |
 | v42 | 2026-09-28 | `profiles` : UPDATE soi-même ou admin + trigger `usca_profiles_protect` (role/is_admin/email réservés admin) + INSERT `profiles_insert_self` ; RPC `reset_externe_data(uuid)` (bouton ↺ Mon externe) |
+| v44 | 2026-12-19 | Lot 0 sécurité : suppression des 4 policies `FOR ALL USING (true)` sur `push_last_message(_staff)` et `push_reminders_sent(_groupe)` (écriture réservée au service_role des Edge Functions ; SELECT public conservé pour le SW). v43 réservée à la branche comptes. **À exécuter.** |
 
 ---
 
