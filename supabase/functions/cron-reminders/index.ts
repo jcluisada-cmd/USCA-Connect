@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         try {
           const resp = await fetch(sendPushUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}` },
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}`, 'X-Cron-Secret': expected },
             body: JSON.stringify(body)
           });
           if (resp.ok) {
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
               try {
                 const resp = await fetch(sendPushUrl, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}` },
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}`, 'X-Cron-Secret': expected },
                   body: JSON.stringify({
                     profile_id: a.user_id,
                     title: '⏰ Groupe : ' + g.nom,
@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
               try {
                 const resp = await fetch(sendPushUrl, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}` },
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${serviceKey}`, 'X-Cron-Secret': expected },
                   body: JSON.stringify({
                     patient_id: pid,
                     title: '⏰ Atelier : ' + g.nom,

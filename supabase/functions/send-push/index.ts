@@ -25,9 +25,16 @@
 //   VAPID_PUBLIC_KEY   — point P-256 uncompressed en base64url (65 bytes)
 //   VAPID_SUBJECT      — ex: "mailto:jc.luisada@gmail.com"
 //
-// Headers :
-//   Soit le JWT anon de l'app (pour les appels depuis le navigateur)
-//   Soit la service_role key (pour l'appel cron interne).
+// Authentification (S2, v4.54) — le toggle "Verify JWT" reste DÉSACTIVÉ côté
+// dashboard (cf. SETUP_PUSH.md §Incident) : c'est ce code qui vérifie l'appelant.
+//   1. Serveur : header `X-Cron-Secret` = secret CRON_SECRET (cron-reminders),
+//      ou `Authorization: Bearer <service_role>` (compatibilité ancien cron).
+//   2. Soignant : `Authorization: Bearer <access_token>` d'une session Supabase
+//      valide (vérifiée par auth.getUser) et profil d'un rôle autorisé.
+//   3. Patient (pas de session Supabase, clé anon) : mode restreint —
+//      uniquement vers des médecins, event_type message_patient|permission_demande,
+//      url forcée à /admin/, réponse sans détail.
+//   Tout autre appel → 401.
 // ══════════════════════════════════════════════════════════
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -101,6 +108,112 @@ function shouldSkipForProfile(
     }
   }
   return { skip: false };
+}
+
+// ── Sécurité : CORS, auth, validation (S2) ──
+const ALLOWED_ORIGIN_RE = /^https:\/\/([a-z0-9-]+\.)?usca-connect\.pages\.dev$/i;
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') || '';
+  const h: Record<string, string> = { 'Vary': 'Origin' };
+  if (ALLOWED_ORIGIN_RE.test(origin)) h['Access-Control-Allow-Origin'] = origin;
+  return h;
+}
+
+function jsonResponse(req: Request, obj: unknown, status = 200): Response {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...corsHeaders(req) }
+  });
+}
+
+// Comparaison en temps constant (évite les attaques temporelles sur les secrets)
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const ea = new TextEncoder().encode(a);
+  const eb = new TextEncoder().encode(b);
+  if (ea.length !== eb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ea.length; i++) diff |= ea[i] ^ eb[i];
+  return diff === 0;
+}
+
+// Rôles autorisés à envoyer un push depuis une session soignant
+const STAFF_SENDER_ROLES = ['medecin', 'ide', 'psychologue', 'pharmacien', 'secretaire', 'pds'];
+// Événements qu'un patient (clé anon) peut déclencher vers les médecins
+const PATIENT_EVENT_TYPES = ['message_patient', 'permission_demande'];
+
+type Caller = { kind: 'server' } | { kind: 'staff'; userId: string } | { kind: 'patient' };
+
+function isProjectAnonJwt(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const claims = JSON.parse(new TextDecoder().decode(b64urlToUint8Array(parts[1])));
+    const ref = (Deno.env.get('SUPABASE_URL') || '').replace(/^https:\/\//, '').split('.')[0];
+    return claims && claims.role === 'anon' && !!ref && claims.ref === ref;
+  } catch (_e) {
+    return false;
+  }
+}
+
+async function authenticate(req: Request, supabase: any): Promise<Caller | null> {
+  const cronSecret = Deno.env.get('CRON_SECRET') || '';
+  if (cronSecret && safeEqual(req.headers.get('X-Cron-Secret') || '', cronSecret)) {
+    return { kind: 'server' };
+  }
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (serviceKey && safeEqual(token, serviceKey)) return { kind: 'server' };
+
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+  if (anonKey && safeEqual(token, anonKey)) return { kind: 'patient' };
+  // Repli si SUPABASE_ANON_KEY n'est pas la clé legacy embarquée dans l'app :
+  // JWT anon du projet (la clé anon est publique, ce mode reste restreint).
+  if (isProjectAnonJwt(token)) return { kind: 'patient' };
+
+  // Session soignant : le JWT doit être validé par Supabase Auth
+  try {
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data || !data.user) return null;
+    const { data: prof } = await supabase
+      .from('profiles').select('role, is_admin').eq('id', data.user.id).maybeSingle();
+    if (!prof) return null;
+    if (prof.is_admin === true || STAFF_SENDER_ROLES.includes(prof.role)) {
+      return { kind: 'staff', userId: data.user.id };
+    }
+    return null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+// URL de destination : chemin relatif interne uniquement (pas de //host, pas de schéma)
+function safeRelativeUrl(u: unknown, fallback: string): string {
+  if (typeof u !== 'string' || u.length > 300) return fallback;
+  if (!u.startsWith('/') || u.startsWith('//') || u.startsWith('/\\')) return fallback;
+  if (/[\u0000-\u001f\u007f]/.test(u)) return fallback;
+  return u;
+}
+
+// Endpoints Web Push autorisés (évite un SSRF via push_subscriptions.endpoint)
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  let u: URL;
+  try { u = new URL(endpoint); } catch (_e) { return false; }
+  if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
+  const h = u.hostname.toLowerCase();
+  return h === 'fcm.googleapis.com'
+    || h === 'android.googleapis.com'
+    || h === 'web.push.apple.com'
+    || h.endsWith('.push.apple.com')
+    || h === 'updates.push.services.mozilla.com'
+    || h.endsWith('.push.services.mozilla.com')
+    || h.endsWith('.notify.windows.com');
+}
+
+function clip(v: unknown, max: number): string {
+  return typeof v === 'string' ? v.slice(0, max) : '';
 }
 
 // ── Helpers base64url ──
@@ -188,63 +301,85 @@ async function sendEmptyPush(endpoint: string, jwt: string, vapidPublicB64url: s
 // ── Handler principal ──
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', {
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-      }
-    });
+    const h = corsHeaders(req);
+    if (h['Access-Control-Allow-Origin']) {
+      h['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+      h['Access-Control-Allow-Headers'] = 'authorization, x-client-info, apikey, content-type';
+    }
+    return new Response(null, { status: 204, headers: h });
   }
   if (req.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405 });
+    return new Response('Method not allowed', { status: 405, headers: corsHeaders(req) });
   }
 
   try {
-    const payload = await req.json();
-    const { patient_id, profile_id, title, body, url, tag, event_type } = payload;
-    const profile_ids: string[] | undefined = Array.isArray(payload.profile_ids) ? payload.profile_ids : undefined;
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') || '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    );
 
-    if (!title) {
-      return new Response(JSON.stringify({ error: 'title requis' }), {
-        status: 400, headers: { 'Content-Type': 'application/json' }
-      });
-    }
+    const caller = await authenticate(req, supabase);
+    if (!caller) return jsonResponse(req, { error: 'Non autorisé' }, 401);
+    const isPatientCaller = caller.kind === 'patient';
+
+    const payload = await req.json().catch(() => null);
+    if (!payload || typeof payload !== 'object') return jsonResponse(req, { error: 'JSON invalide' }, 400);
+    const { patient_id, profile_id } = payload;
+    const event_type: string | undefined = typeof payload.event_type === 'string' ? payload.event_type : undefined;
+    const title = clip(payload.title, 120);
+    const body = clip(payload.body, 400);
+    const tag = clip(payload.tag, 100);
+    let profile_ids: string[] | undefined = Array.isArray(payload.profile_ids)
+      ? payload.profile_ids.filter((x: unknown) => typeof x === 'string').slice(0, 200)
+      : undefined;
+
+    if (!title) return jsonResponse(req, { error: 'title requis' }, 400);
     // Exactement un des trois doit être fourni
     const modes = [!!patient_id, !!profile_id, !!(profile_ids && profile_ids.length)].filter(Boolean).length;
     if (modes !== 1) {
-      return new Response(JSON.stringify({ error: 'fournir exactement un de : patient_id | profile_id | profile_ids' }), {
-        status: 400, headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse(req, { error: 'fournir exactement un de : patient_id | profile_id | profile_ids' }, 400);
     }
+
+    // Appel patient (clé anon) : uniquement vers des médecins, événements patient connus
+    if (isPatientCaller) {
+      if (patient_id || !event_type || !PATIENT_EVENT_TYPES.includes(event_type)) {
+        return jsonResponse(req, { error: 'Non autorisé' }, 403);
+      }
+      const requested = profile_ids && profile_ids.length ? profile_ids : [String(profile_id)];
+      const { data: meds, error: medErr } = await supabase
+        .from('profiles').select('id').eq('role', 'medecin').in('id', requested);
+      if (medErr) throw medErr;
+      const medIds: string[] = (meds || []).map((m: any) => m.id);
+      if (!medIds.length) return jsonResponse(req, { ok: true });
+      profile_ids = medIds;
+    }
+
+    const defaultUrl = patient_id ? '/patient/' : '/admin/';
+    const url = isPatientCaller ? '/admin/' : safeRelativeUrl(payload.url, defaultUrl);
 
     const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') || '';
     const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') || '';
     const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:noreply@usca-connect.fr';
     if (!VAPID_PRIVATE || !VAPID_PUBLIC) {
-      return new Response(JSON.stringify({ error: 'VAPID keys manquantes dans les secrets' }), { status: 500 });
+      console.error('send-push: VAPID keys manquantes dans les secrets');
+      return jsonResponse(req, { error: 'Erreur interne' }, 500);
     }
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') || '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    );
+    // Réponse « succès » sans détail pour les appels patient (pas d'énumération
+    // des médecins en pause / sans abonnement)
+    const done = (detail: Record<string, unknown>) =>
+      jsonResponse(req, isPatientCaller ? { ok: true } : detail);
 
     // ── Silence soignant : bloque les push staff hors heures ouvrables ──
     // Les push patient ne sont jamais bloqués.
     if (!patient_id) {
       const quiet = isStaffQuietHours();
       if (quiet.quiet) {
-        return new Response(JSON.stringify({ sent: 0, reason: 'staff_quiet_hours', detail: quiet.reason }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-        });
+        return done({ sent: 0, reason: 'staff_quiet_hours', detail: quiet.reason });
       }
     }
 
     // ── Résolution des subscriptions + écriture du last_message ──
     let subs: any[] = [];
-    const defaultUrl = patient_id ? '/patient/' : '/admin/';
 
     // Pour le mode staff, on filtre en amont :
     //   1) les profiles en pause vacances (push_pause_until ≥ today_paris → skip)
@@ -263,10 +398,7 @@ Deno.serve(async (req) => {
         .filter(p => !shouldSkipForProfile(p.push_preferences, event_type, ctx).skip)
         .map(p => p.id);
       if (!activeStaffIds.length) {
-        return new Response(JSON.stringify({ sent: 0, reason: 'all_filtered_out' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-        });
+        return done({ sent: 0, reason: 'all_filtered_out' });
       }
     }
 
@@ -277,7 +409,7 @@ Deno.serve(async (req) => {
       subs = data || [];
       if (subs.length) {
         await supabase.from('push_last_message').upsert({
-          patient_id, title, body: body || '', url: url || defaultUrl,
+          patient_id, title, body: body || '', url,
           tag: tag || 'default', sent_at: new Date().toISOString()
         }, { onConflict: 'patient_id' });
       }
@@ -290,7 +422,7 @@ Deno.serve(async (req) => {
       if (subs.length) {
         // Une ligne last_message_staff par profile_id destinataire (upsert par profile_id)
         const rows = targetIds.map(pid => ({
-          profile_id: pid, title, body: body || '', url: url || defaultUrl,
+          profile_id: pid, title, body: body || '', url,
           tag: tag || 'default', sent_at: new Date().toISOString()
         }));
         await supabase.from('push_last_message_staff').upsert(rows, { onConflict: 'profile_id' });
@@ -298,10 +430,7 @@ Deno.serve(async (req) => {
     }
 
     if (!subs.length) {
-      return new Response(JSON.stringify({ sent: 0, reason: 'no_subscriptions' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-      });
+      return done({ sent: 0, reason: 'no_subscriptions' });
     }
 
     // ── Envoi push à chaque endpoint ──
@@ -311,6 +440,11 @@ Deno.serve(async (req) => {
 
     for (const sub of subs) {
       try {
+        if (!isAllowedPushEndpoint(sub.endpoint)) {
+          console.warn('Push endpoint refusé (hors allowlist)');
+          failed++;
+          continue;
+        }
         const endpointUrl = new URL(sub.endpoint);
         const audience = endpointUrl.origin;
         const jwt = await signVapidJwt(audience, VAPID_SUBJECT, VAPID_PRIVATE, VAPID_PUBLIC);
@@ -334,15 +468,9 @@ Deno.serve(async (req) => {
       await supabase.from('push_subscriptions').delete().in('endpoint', deadEndpoints);
     }
 
-    return new Response(JSON.stringify({ sent, failed, total: subs.length }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-    });
+    return done({ sent, failed, total: subs.length });
   } catch (e) {
     console.error('send-push error:', e);
-    return new Response(JSON.stringify({ error: String(e) }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-    });
+    return jsonResponse(req, { error: 'Erreur interne' }, 500);
   }
 });

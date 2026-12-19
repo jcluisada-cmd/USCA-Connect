@@ -1,6 +1,6 @@
 # USCA Connect — Référence projet
 
-> **Version courante** : v4.53 (2026-09-28) — module Externe : 4 bugs QCM corrigés (reprise session complète, bouton Suivant, carte Signalements, filtre `user_id` mode tuteur) (SW `usca-v4.53`).
+> **Version courante** : v4.54 (2026-12-19) — sécurité : authentification `send-push`, validation des URL de notification, garde de rôle `admin/`, XSS post-cure et exports, durcissement `delete-user` (SW `usca-v4.54`).
 > Détail de cette release et des précédentes : `CHANGELOG.md` (1 ligne/version), `CLAUDE_ARCHIVE.md` §B (détail).
 > **État actuel, backlog, git** : `.claude/context/STATE.md`. **Décisions passées** : `.claude/context/DECISIONS.md`. **Reprise de session** : `.claude/context/HANDOFF.md`.
 
@@ -46,7 +46,7 @@ Développeur principal : **Dr JC Luisada**, psychiatre addictologue à l'USCA.
 | **URL production** | https://usca-connect.pages.dev |
 | **Hébergement** | Cloudflare Pages (auto-deploy sur `git push main`) |
 | **BDD & Auth** | Supabase — pydxfoqxgvbmknzjzecn.supabase.co |
-| **Service Worker** | `usca-v4.53` |
+| **Service Worker** | `usca-v4.54` |
 | **Client Git** | GitHub Desktop |
 | **Chemin local** | `C:\Users\jclui\Documents\USCA-Connect\` |
 | **Mot de passe staff commun** | `usca_c15` |

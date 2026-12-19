@@ -29,7 +29,7 @@
 
 | Function | État | JWT verify |
 |---|---|---|
-| `send-push` | ✅ Déployée (V3 personnalisable push_preferences + pause vacances + silence 8h30-18h Europe/Paris) | ❌ **DOIT rester désactivé** (régression observée 2026-05-13, voir §Incident) — appelée par cron-reminders avec service_role ; JWT verify legacy rejette les appels serveur-à-serveur. Sécurité côté obscurité des VAPID keys + identifiants non guessables |
+| `send-push` | ✅ Déployée (V3 personnalisable push_preferences + pause vacances + silence 8h30-18h Europe/Paris) | ❌ **DOIT rester désactivé** (régression observée 2026-05-13, voir §Incident) — appelée par cron-reminders avec service_role ; JWT verify legacy rejette les appels serveur-à-serveur. Depuis v4.54 l'appelant est vérifié dans le code (voir §Authentification `send-push`) |
 | `cron-reminders` | ✅ Déployée V2 (3 scans : patients + events perso + groupes A/B) | ❌ Désactivé (protégée par CRON_SECRET via header) |
 
 ### Secrets Edge Functions
@@ -202,6 +202,21 @@ Côté BDD : `profiles.push_pause_until DATE NULL` (migration v30).
 Côté Edge Function : `send-push` fetch les profiles ciblés, filtre ceux en pause, renvoie `{ reason: 'all_on_vacation' }` si tout le monde est absent.
 
 ---
+
+## 🔐 Authentification `send-push` (v4.54, 2026-12-19)
+
+Le toggle **Verify JWT reste OFF** : c'est le code de `send-push` qui vérifie l'appelant (les patients n'ont pas de session Supabase, ils appellent avec la clé anon).
+
+| Appelant | Comment il s'authentifie | Droits |
+|---|---|---|
+| `cron-reminders` | header `X-Cron-Secret` = secret `CRON_SECRET` (ou `Bearer` service_role, compat) | tout |
+| Soignant connecté | `Bearer <access_token>` de la session, validé par `auth.getUser` ; rôle medecin/ide/psychologue/pharmacien/secretaire/pds ou `is_admin` | tout |
+| Patient | `Bearer <clé anon>` | uniquement vers des médecins, `event_type` `message_patient` ou `permission_demande`, url forcée `/admin/`, réponse `{ok:true}` sans détail |
+| Autre | — | 401 |
+
+Autres garde-fous : `url` = chemin relatif interne uniquement (aussi revérifié dans `sw.js`), endpoints Web Push limités à https + FCM / Apple / Mozilla / WNS, CORS limité à `usca-connect.pages.dev` et ses previews, erreurs 500 génériques (détail dans les logs).
+
+**Déploiement** : redéployer `send-push` **et** `cron-reminders` (le cron envoie maintenant `X-Cron-Secret`), puis vérifier que Verify JWT est toujours OFF sur les deux. `CRON_SECRET` est un secret projet, déjà lisible par `send-push`.
 
 ## 🚨 Incident 2026-05-13 — JWT verify silencieusement réactivé sur `send-push`
 

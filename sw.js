@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usca-v4.53';
+const CACHE_NAME = 'usca-v4.54';
 
 // ── Configuration Push (partagé avec patient/index.html) ──
 const SUPABASE_URL_BASE = 'https://pydxfoqxgvbmknzjzecn.supabase.co';
@@ -249,6 +249,15 @@ async function getRecipientId() {
   return null;
 }
 
+// URL de notification : chemin relatif interne uniquement (S2) — refuse
+// les URL absolues, protocol-relative (//host) et schémas (javascript:, data:)
+function safeNotifUrl(u, fallback) {
+  if (typeof u !== 'string' || u.length > 300) return fallback;
+  if (!u.startsWith('/') || u.startsWith('//') || u.startsWith('/\\')) return fallback;
+  if (/[\u0000-\u001f\u007f]/.test(u)) return fallback;
+  return u;
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const recipient = await getRecipientId();
@@ -267,7 +276,7 @@ self.addEventListener('push', (event) => {
         const payload = event.data.json();
         if (payload.title) title = payload.title;
         if (payload.body) options.body = payload.body;
-        if (payload.url) options.data.url = payload.url;
+        if (payload.url) options.data.url = safeNotifUrl(payload.url, options.data.url);
         if (payload.tag) options.tag = payload.tag;
       } else if (recipient) {
         const table = recipient.kind === 'staff' ? 'push_last_message_staff' : 'push_last_message';
@@ -281,7 +290,7 @@ self.addEventListener('push', (event) => {
           if (rows && rows[0]) {
             title = rows[0].title || title;
             options.body = rows[0].body || options.body;
-            options.data.url = rows[0].url || options.data.url;
+            options.data.url = safeNotifUrl(rows[0].url, options.data.url);
             options.tag = rows[0].tag || options.tag;
           }
         }
@@ -294,7 +303,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const url = safeNotifUrl(event.notification.data && event.notification.data.url, '/');
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // Essaie de focus une fenêtre déjà ouverte sur le bon scope

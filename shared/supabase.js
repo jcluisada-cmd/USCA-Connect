@@ -722,13 +722,20 @@ window.db = {
     return Array.from(new Set(ids));
   },
 
-  /** Helper interne : POST vers send-push */
+  /** Helper interne : POST vers send-push
+   *  Soignant connecté → JWT de session (vérifié côté Edge Function).
+   *  Patient (pas de session Supabase) → clé anon, mode restreint côté serveur. */
   async _invokeSendPush(payload) {
+    let bearer = SUPABASE_ANON_KEY;
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session && data.session.access_token) bearer = data.session.access_token;
+    } catch (e) { /* pas de session : clé anon */ }
     const resp = await fetch(SUPABASE_URL + '/functions/v1/send-push', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + bearer,
         'apikey': SUPABASE_ANON_KEY
       },
       body: JSON.stringify(payload)
