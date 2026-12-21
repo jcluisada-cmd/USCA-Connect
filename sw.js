@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usca-v4.55';
+const CACHE_NAME = 'usca-v4.56';
 
 // ── Configuration Push (partagé avec patient/index.html) ──
 const SUPABASE_URL_BASE = 'https://pydxfoqxgvbmknzjzecn.supabase.co';
