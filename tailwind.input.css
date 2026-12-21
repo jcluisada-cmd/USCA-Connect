@@ -13,6 +13,5 @@
 @source "./pds";
 @source "./shared";
 @source "./postcure";
-@source "./module_post-cure";
 
 /* Safelist VIDE (pré-audit : classes JS = custom CSS ou 'hidden' core). */

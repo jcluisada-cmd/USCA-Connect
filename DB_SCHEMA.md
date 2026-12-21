@@ -237,6 +237,9 @@ Anti-doublon messages staff.
 | v43 | 2026-09-28 | `profiles` : suppression des policies INSERT (`profiles_insert_self`, `profiles_insert_auth`) — création de compte côté serveur (`/api/create-user`, service_role) ; + désactiver « Allow new users to sign up » (à faire par JC). **Exécutée le 2026-12-21.** |
 | v44 | 2026-12-19 | Lot 0 sécurité : suppression des 4 policies `FOR ALL USING (true)` sur `push_last_message(_staff)` et `push_reminders_sent(_groupe)` (écriture réservée au service_role des Edge Functions ; SELECT public conservé pour le SW). v43 réservée à la branche comptes. **Exécutée le 2026-12-19.** |
 | v45 | 2026-12-19 | `push_subscriptions` : policies `public` supprimées, remplacées par 4 policies `authenticated` (ses propres lignes, `profile_id = auth.uid()`) ; table `patient_login_attempts` (RLS sans policy, service_role). Écriture patient via Edge Function `patient-push`. **Exécutée le 2026-12-21.** |
+| v46-v48 | 2026-12-21 | Rôle `patient_app` + `usca_patient_id()` (v46) ; `patients`/`substances_patient` scopés (v47) ; policies par patient sur les tables patient, plus aucune lecture anon sauf `push_last_message(_staff)` (v48). Voir CHANGELOG v4.56. **Exécutées le 2026-12-21.** |
+| v49 | 2026-12-21 | `usca_acces_patients()` + policy RESTRICTIVE `<table>_roles_soignants` (authenticated) sur 14 tables patient : accès réservé à medecin/ide/psychologue/pharmacien/secretaire/pds/externe/admin (étudiant IDE exclu) ; `patient_app` ne lit que `id, nom, email, role` de `profiles`. |
+| v50 | 2026-12-21 | `save_volet_patient`, `rls_auto_enable`, `usca_profiles_protect` : EXECUTE retiré à public/anon/authenticated/patient_app ; `search_path` figé sur `save_volet_patient`. |
 
 ---
 
