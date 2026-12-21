@@ -197,6 +197,48 @@ async function sendEmptyPush(endpoint: string, jwt: string, vapidPublicB64url: s
 const PATIENT_EVENTS = new Set(['message_patient', 'permission_demande', 'alerte_craving']);
 const encoder = new TextEncoder();
 
+// Rôles soignants autorisés à envoyer un push (externe / étudiant IDE exclus)
+const STAFF_SENDER_ROLES = new Set(['medecin', 'ide', 'psychologue', 'pharmacien', 'secretaire', 'pds']);
+
+// ── CORS limité à la prod et à ses previews Cloudflare Pages ──
+const ALLOWED_ORIGIN_RE = /^https:\/\/([a-z0-9-]+\.)?usca-connect\.pages\.dev$/i;
+let CORS_ORIGIN: string | null = null; // fixé au début de chaque requête
+function jsonHeaders(): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json', 'Vary': 'Origin' };
+  if (CORS_ORIGIN) h['Access-Control-Allow-Origin'] = CORS_ORIGIN;
+  return h;
+}
+
+// Comparaison en temps constant pour les secrets
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const ea = encoder.encode(a), eb = encoder.encode(b);
+  if (ea.length !== eb.length) return false;
+  let d = 0;
+  for (let i = 0; i < ea.length; i++) d |= ea[i] ^ eb[i];
+  return d === 0;
+}
+
+// URL de notification : chemin relatif interne uniquement (pas de //hôte ni de schéma)
+function safeRelativeUrl(u: unknown, fallback: string): string {
+  if (typeof u !== 'string' || u.length > 300) return fallback;
+  if (!u.startsWith('/') || u.startsWith('//') || u.startsWith('/\\')) return fallback;
+  if (/[\u0000-\u001f\u007f]/.test(u)) return fallback;
+  return u;
+}
+
+// Endpoints Web Push autorisés (évite un SSRF via push_subscriptions.endpoint)
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  let u: URL;
+  try { u = new URL(endpoint); } catch (_) { return false; }
+  if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
+  const h = u.hostname.toLowerCase();
+  return h === 'fcm.googleapis.com' || h === 'android.googleapis.com'
+    || h === 'web.push.apple.com' || h.endsWith('.push.apple.com')
+    || h === 'updates.push.services.mozilla.com' || h.endsWith('.push.services.mozilla.com')
+    || h.endsWith('.notify.windows.com');
+}
+
 function b64urlToBytes(s: string): Uint8Array {
   s = s.replace(/-/g, '+').replace(/_/g, '/');
   while (s.length % 4) s += '=';
@@ -220,13 +262,14 @@ async function verifyPatientToken(token: unknown, secret: string): Promise<strin
 async function authorize(req: Request, supabase: any, payload: any): Promise<{ kind: 'service' | 'staff' | 'patient'; patient_id?: string } | null> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-  if (token && serviceKey && token === serviceKey) return { kind: 'service' };
+  if (token && serviceKey && safeEqual(token, serviceKey)) return { kind: 'service' };
   if (token) {
     try {
       const { data } = await supabase.auth.getUser(token);
       if (data && data.user) {
-        const { data: prof } = await supabase.from('profiles').select('id').eq('id', data.user.id).maybeSingle();
-        if (prof) return { kind: 'staff' };
+        const { data: prof } = await supabase.from('profiles').select('id, role, is_admin').eq('id', data.user.id).maybeSingle();
+        if (prof && (prof.is_admin === true || STAFF_SENDER_ROLES.has(prof.role))) return { kind: 'staff' };
+        if (prof) return null; // externe / étudiant IDE : pas d'envoi
       }
     } catch (_) { /* jeton non valide → on tente le mode patient */ }
   }
@@ -237,17 +280,19 @@ async function authorize(req: Request, supabase: any, payload: any): Promise<{ k
 
 // ── Handler principal ──
 Deno.serve(async (req) => {
+  const origin = req.headers.get('Origin') || '';
+  CORS_ORIGIN = ALLOWED_ORIGIN_RE.test(origin) ? origin : null;
   if (req.method === 'OPTIONS') {
-    return new Response('ok', {
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-      }
-    });
+    const h: Record<string, string> = { 'Vary': 'Origin' };
+    if (CORS_ORIGIN) {
+      h['Access-Control-Allow-Origin'] = CORS_ORIGIN;
+      h['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+      h['Access-Control-Allow-Headers'] = 'authorization, x-client-info, apikey, content-type';
+    }
+    return new Response(null, { status: 204, headers: h });
   }
   if (req.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405 });
+    return new Response('Method not allowed', { status: 405, headers: jsonHeaders() });
   }
 
   try {
@@ -258,14 +303,14 @@ Deno.serve(async (req) => {
 
     if (!title) {
       return new Response(JSON.stringify({ error: 'title requis' }), {
-        status: 400, headers: { 'Content-Type': 'application/json' }
+        status: 400, headers: jsonHeaders()
       });
     }
     // Exactement un des trois doit être fourni
     const modes = [!!patient_id, !!profile_id, !!(profile_ids && profile_ids.length), toMedecins].filter(Boolean).length;
     if (modes !== 1) {
       return new Response(JSON.stringify({ error: 'fournir exactement un de : patient_id | profile_id | profile_ids | audience=medecins' }), {
-        status: 400, headers: { 'Content-Type': 'application/json' }
+        status: 400, headers: jsonHeaders()
       });
     }
 
@@ -273,7 +318,8 @@ Deno.serve(async (req) => {
     const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') || '';
     const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:noreply@usca-connect.fr';
     if (!VAPID_PRIVATE || !VAPID_PUBLIC) {
-      return new Response(JSON.stringify({ error: 'VAPID keys manquantes dans les secrets' }), { status: 500 });
+      console.error('send-push: VAPID keys manquantes dans les secrets');
+      return new Response(JSON.stringify({ error: 'Erreur interne' }), { status: 500, headers: jsonHeaders() });
     }
 
     const supabase = createClient(
@@ -285,14 +331,14 @@ Deno.serve(async (req) => {
     const caller = await authorize(req, supabase, payload);
     if (!caller) {
       return new Response(JSON.stringify({ error: 'Non autorisé' }), {
-        status: 401, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        status: 401, headers: jsonHeaders()
       });
     }
     if (caller.kind === 'patient') {
       // Un patient ne peut que prévenir les médecins, pour les événements patient connus
       if (!toMedecins || !PATIENT_EVENTS.has(String(event_type)) || String(title).length > 120 || String(body || '').length > 300) {
         return new Response(JSON.stringify({ error: 'Interdit' }), {
-          status: 403, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          status: 403, headers: jsonHeaders()
         });
       }
     }
@@ -305,7 +351,7 @@ Deno.serve(async (req) => {
       profile_ids = Array.from(new Set((medRows || []).map((r: any) => r.profile_id).filter(Boolean)));
       if (!profile_ids.length) {
         return new Response(JSON.stringify({ sent: 0, reason: 'no_medecin_subscribed' }), {
-          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          status: 200, headers: jsonHeaders()
         });
       }
     }
@@ -317,7 +363,7 @@ Deno.serve(async (req) => {
       if (quiet.quiet) {
         return new Response(JSON.stringify({ sent: 0, reason: 'staff_quiet_hours', detail: quiet.reason }), {
           status: 200,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          headers: jsonHeaders()
         });
       }
     }
@@ -325,6 +371,8 @@ Deno.serve(async (req) => {
     // ── Résolution des subscriptions + écriture du last_message ──
     let subs: any[] = [];
     const defaultUrl = patient_id ? '/patient/' : '/admin/';
+    // url : chemin interne uniquement ; un patient ne choisit jamais la destination
+    const safeUrl = caller.kind === 'patient' ? '/admin/' : safeRelativeUrl(url, defaultUrl);
 
     // Pour le mode staff, on filtre en amont :
     //   1) les profiles en pause vacances (push_pause_until ≥ today_paris → skip)
@@ -345,7 +393,7 @@ Deno.serve(async (req) => {
       if (!activeStaffIds.length) {
         return new Response(JSON.stringify({ sent: 0, reason: 'all_filtered_out' }), {
           status: 200,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          headers: jsonHeaders()
         });
       }
     }
@@ -357,7 +405,7 @@ Deno.serve(async (req) => {
       subs = data || [];
       if (subs.length) {
         await supabase.from('push_last_message').upsert({
-          patient_id, title, body: body || '', url: url || defaultUrl,
+          patient_id, title, body: body || '', url: safeUrl,
           tag: tag || 'default', sent_at: new Date().toISOString()
         }, { onConflict: 'patient_id' });
       }
@@ -370,7 +418,7 @@ Deno.serve(async (req) => {
       if (subs.length) {
         // Une ligne last_message_staff par profile_id destinataire (upsert par profile_id)
         const rows = targetIds.map(pid => ({
-          profile_id: pid, title, body: body || '', url: url || defaultUrl,
+          profile_id: pid, title, body: body || '', url: safeUrl,
           tag: tag || 'default', sent_at: new Date().toISOString()
         }));
         await supabase.from('push_last_message_staff').upsert(rows, { onConflict: 'profile_id' });
@@ -380,7 +428,7 @@ Deno.serve(async (req) => {
     if (!subs.length) {
       return new Response(JSON.stringify({ sent: 0, reason: 'no_subscriptions' }), {
         status: 200,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        headers: jsonHeaders()
       });
     }
 
@@ -391,6 +439,11 @@ Deno.serve(async (req) => {
 
     for (const sub of subs) {
       try {
+        if (!isAllowedPushEndpoint(sub.endpoint)) {
+          console.warn('Push endpoint refusé (hors allowlist)');
+          failed++;
+          continue;
+        }
         const endpointUrl = new URL(sub.endpoint);
         const audience = endpointUrl.origin;
         const jwt = await signVapidJwt(audience, VAPID_SUBJECT, VAPID_PRIVATE, VAPID_PUBLIC);
@@ -416,13 +469,13 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({ sent, failed, total: subs.length }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      headers: jsonHeaders()
     });
   } catch (e) {
     console.error('send-push error:', e);
-    return new Response(JSON.stringify({ error: String(e) }), {
+    return new Response(JSON.stringify({ error: 'Erreur interne' }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      headers: jsonHeaders()
     });
   }
 });

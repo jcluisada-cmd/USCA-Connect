@@ -203,6 +203,16 @@ Côté Edge Function : `send-push` fetch les profiles ciblés, filtre ceux en pa
 
 ---
 
+## 🔐 Garde-fous `send-push` (2026-12-21, complément de v4.55)
+
+En plus de l'authentification (service_role / JWT soignant / `patient_token`) :
+- soignant : seuls medecin, ide, psychologue, pharmacien, secretaire, pds ou `is_admin` peuvent envoyer (externe et étudiant IDE → 401) ;
+- `url` limitée aux chemins internes (`/…`, pas de `//hôte` ni de schéma) ; un patient ne choisit pas la destination (`/admin/`) ;
+- endpoints Web Push limités à https + FCM / Apple / Mozilla / WNS (un endpoint hors liste est ignoré, pas d'appel réseau) ;
+- CORS limité à `usca-connect.pages.dev` et ses previews ; erreurs 500 génériques (détail dans les logs).
+
+Après modification : redéployer `send-push` et vérifier que Verify JWT reste OFF.
+
 ## 🚨 Incident 2026-05-13 — JWT verify silencieusement réactivé sur `send-push`
 
 ### Symptôme
