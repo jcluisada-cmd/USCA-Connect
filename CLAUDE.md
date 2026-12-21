@@ -1,6 +1,6 @@
 # USCA Connect — Référence projet
 
-> **Version courante** : v4.55 (2026-12-19) — connexion patient vérifiée côté serveur (jeton signé), push verrouillé (`send-push` authentifié, `push_subscriptions` fermée), migration v45 (SW `usca-v4.55`).
+> **Version courante** : v4.58 (2026-12-21) — correctifs des PR #5/#6 repris (Toolbox par rôle, dates locales, SW durci, XSS post-cure, CORS), mode tuteur médecins/IDE, migrations v49 (droits par rôle) et v50 (advisors) (SW `usca-v4.58`).
 > Détail de cette release et des précédentes : `CHANGELOG.md` (1 ligne/version), `CLAUDE_ARCHIVE.md` §B (détail).
 > **État actuel, backlog, git** : `.claude/context/STATE.md`. **Décisions passées** : `.claude/context/DECISIONS.md`. **Reprise de session** : `.claude/context/HANDOFF.md`.
 
@@ -46,7 +46,7 @@ Développeur principal : **Dr JC Luisada**, psychiatre addictologue à l'USCA.
 | **URL production** | https://usca-connect.pages.dev |
 | **Hébergement** | Cloudflare Pages (auto-deploy sur `git push main`) |
 | **BDD & Auth** | Supabase — pydxfoqxgvbmknzjzecn.supabase.co |
-| **Service Worker** | `usca-v4.55` |
+| **Service Worker** | `usca-v4.58` |
 | **Client Git** | GitHub Desktop |
 | **Chemin local** | `C:\Users\jclui\Documents\USCA-Connect\` |
 | **Mot de passe staff commun** | `usca_c15` |
@@ -100,7 +100,7 @@ USCA-Connect/
 ├── ressources_doc/             ← Ressources Toolbox manifest-driven (index.json)
 ├── eeg_ect/                    ← Fiches EEG/ECT (1 Pratique ECT + 7 handbook + assets/)
 ├── metaboscope/                ← Sous-app React/Vite, `dist/` servi en iframe dans la Toolbox
-├── migrations/                 ← Scripts SQL `supabase-migration-vN.sql` (v1 à v41)
+├── migrations/                 ← Scripts SQL `supabase-migration-vN.sql` (v1 à v50)
 ├── assets/                     ← Images sources
 ├── manifest.json               ← Manifeste PWA
 └── sw.js                       ← Service Worker multi-pages

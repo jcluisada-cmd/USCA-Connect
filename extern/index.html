@@ -804,8 +804,8 @@ var _previewTuteur = new URLSearchParams(location.search).get('preview') === 'tu
   currentProfile = session;
 
   if (_previewTuteur) {
-    // Mode tuteur : soignant (médecin/admin) navigue en mode preview
-    var allowedRoles = ['medecin', 'ide', 'pharmacien', 'psychologue', 'secretaire'];
+    // Mode tuteur : réservé aux médecins, IDE et admins (décision JC 2026-12-21)
+    var allowedRoles = ['medecin', 'ide'];
     if (!session.is_admin && allowedRoles.indexOf(session.role) === -1) {
       window.location.href = '../'; return;
     }
