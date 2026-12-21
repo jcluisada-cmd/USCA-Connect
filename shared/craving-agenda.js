@@ -35,6 +35,19 @@ function initCravingAgenda(containerId, options) {
     return new Date(d.getFullYear(), d.getMonth(), diff);
   }
 
+  // Date locale YYYY-MM-DD (et non toISOString, qui donne la date UTC : décalage d'un jour
+  // en France pour les minuits locaux et entre 0h et 1h/2h du matin)
+  function localDayStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // Jour local d'un craving (horodatage timestamptz renvoyé en UTC par Supabase)
+  function cravingDayStr(c) {
+    if (!c || !c.horodatage) return null;
+    var d = new Date(c.horodatage);
+    return isNaN(d.getTime()) ? String(c.horodatage).split('T')[0] : localDayStr(d);
+  }
+
   function daysBetween(a, b) {
     return Math.floor((b - a) / (24 * 60 * 60 * 1000));
   }
@@ -116,8 +129,8 @@ function initCravingAgenda(containerId, options) {
     barsRow.style.height = '100px';
 
     days.forEach(function(day) {
-      var dayStr = day.toISOString().split('T')[0];
-      var dayCravings = allCravings.filter(function(c) { return c.horodatage && c.horodatage.startsWith(dayStr); });
+      var dayStr = localDayStr(day);
+      var dayCravings = allCravings.filter(function(c) { return cravingDayStr(c) === dayStr; });
       var maxIntensity = 0;
       var count = dayCravings.length;
       dayCravings.forEach(function(c) { if ((c.intensite || 0) > maxIntensity) maxIntensity = c.intensite; });
@@ -132,7 +145,7 @@ function initCravingAgenda(containerId, options) {
       bar.style.minHeight = count > 0 ? '8px' : '2px';
       col.appendChild(bar);
       // Label jour
-      var isToday = dayStr === new Date().toISOString().split('T')[0];
+      var isToday = dayStr === localDayStr(new Date());
       var label = createEl('p', 'text-[10px] mt-1.5 font-semibold ' + (isToday ? 'text-indigo-600' : 'text-slate-400'), day.toLocaleDateString('fr-FR', { weekday: 'short' }).charAt(0).toUpperCase() + day.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(1));
       col.appendChild(label);
       if (count > 0) {
@@ -194,12 +207,12 @@ function initCravingAgenda(containerId, options) {
     }
     for (var d = 1; d <= daysInMonth; d++) {
       var dayStr = year + '-' + String(mon + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-      var dayCravings = allCravings.filter(function(c) { return c.horodatage && c.horodatage.startsWith(dayStr); });
+      var dayCravings = allCravings.filter(function(c) { return cravingDayStr(c) === dayStr; });
       var maxInt = 0;
       dayCravings.forEach(function(c) { if ((c.intensite || 0) > maxInt) maxInt = c.intensite; });
 
       var cell = createEl('div', 'text-center py-1 rounded-lg text-xs');
-      var isToday = dayStr === new Date().toISOString().split('T')[0];
+      var isToday = dayStr === localDayStr(new Date());
       if (isToday) cell.style.fontWeight = '800';
 
       if (dayCravings.length > 0) {
@@ -231,7 +244,7 @@ function initCravingAgenda(containerId, options) {
 
     allCravings.forEach(function(c) {
       if (!c.horodatage) return;
-      var d = c.horodatage.split('T')[0];
+      var d = cravingDayStr(c);
       if (!dayMap[d]) dayMap[d] = [];
       dayMap[d].push(c.intensite || 0);
     });
@@ -241,7 +254,7 @@ function initCravingAgenda(containerId, options) {
     for (var i = 0; i <= numDays; i++) {
       var d = new Date(startDate);
       d.setDate(d.getDate() + i);
-      var dStr = d.toISOString().split('T')[0];
+      var dStr = localDayStr(d);
       var vals = dayMap[dStr] || [];
       var avg = vals.length > 0 ? vals.reduce(function(a, b) { return a + b; }, 0) / vals.length : null;
       points.push({ date: dStr, avg: avg });

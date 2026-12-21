@@ -23,7 +23,6 @@
 /metaboscope/INSTRUCTIONS_PROJET_METABOSCOPE.md /  301
 /metaboscope/SETUP.md                           /  301
 /metaboscope/src/data/warnings.md               /  301
-/module_post-cure/README.md                     /  301
 
 # Dossiers internes (dynamiques, après les statiques)
 /migrations/*            /  301
@@ -32,3 +31,4 @@
 /docs/*                  /  301
 /metaboscope/docs/*      /  301
 /supabase/*              /  301
+/module_post-cure/*  /postcure/patient.html  301

@@ -8,14 +8,25 @@
  *
  * Prérequis : variable d'env Cloudflare SUPABASE_SERVICE_ROLE_KEY
  */
+// CORS (S10) : l'app appelle cette Function en same-origin ; on ne renvoie
+// Access-Control-Allow-Origin que pour la prod et ses previews Cloudflare Pages.
+function corsOrigin(request) {
+  const origin = request.headers.get('Origin') || '';
+  if (/^https:\/\/([a-z0-9-]+\.)?usca-connect\.pages\.dev$/i.test(origin)) return origin;
+  return null;
+}
+
+function jsonHeaders(request) {
+  const h = { 'Content-Type': 'application/json', 'Vary': 'Origin' };
+  const o = corsOrigin(request);
+  if (o) h['Access-Control-Allow-Origin'] = o;
+  return h;
+}
+
 export async function onRequestPost(context) {
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = context.env;
 
-  // Headers CORS pour les requêtes depuis l'app
-  const headers = {
-    'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*'
-  };
+  const headers = jsonHeaders(context.request);
 
   if (!SUPABASE_SERVICE_ROLE_KEY) {
     return new Response(
@@ -25,9 +36,10 @@ export async function onRequestPost(context) {
   }
 
   try {
-    const { userId } = await context.request.json();
+    const reqBody = await context.request.json().catch(() => null);
+    const userId = reqBody && reqBody.userId;
 
-    if (!userId) {
+    if (!userId || typeof userId !== 'string') {
       return new Response(
         JSON.stringify({ error: 'userId manquant' }),
         { status: 400, headers }
@@ -69,8 +81,16 @@ export async function onRequestPost(context) {
       );
     }
 
+    // Pas d'auto-suppression : un admin ne peut pas supprimer son propre compte
+    if (String(caller.id).toLowerCase() === userId.toLowerCase()) {
+      return new Response(
+        JSON.stringify({ error: 'Impossible de supprimer votre propre compte' }),
+        { status: 400, headers }
+      );
+    }
+
     // 2. Vérifier que l'appelant est admin (profiles.is_admin)
-    const profRes = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${caller.id}&select=is_admin`, {
+    const profRes = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(caller.id)}&select=is_admin`, {
       headers: {
         'apikey': SUPABASE_SERVICE_ROLE_KEY,
         'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
@@ -94,10 +114,13 @@ export async function onRequestPost(context) {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      // Détail journalisé côté serveur uniquement (S10)
+      const errText = await res.text().catch(() => '');
+      console.error('delete-user: Supabase admin DELETE', res.status, errText);
+      const status = res.status === 404 ? 404 : 502;
       return new Response(
-        JSON.stringify({ error: err.message || err.msg || 'Erreur Supabase' }),
-        { status: res.status, headers }
+        JSON.stringify({ error: status === 404 ? 'Compte introuvable' : 'Erreur lors de la suppression du compte' }),
+        { status, headers }
       );
     }
 
@@ -107,20 +130,22 @@ export async function onRequestPost(context) {
     );
 
   } catch (e) {
+    console.error('delete-user error:', e);
     return new Response(
-      JSON.stringify({ error: e.message }),
+      JSON.stringify({ error: 'Erreur interne' }),
       { status: 500, headers }
     );
   }
 }
 
-// Gérer les requêtes OPTIONS (CORS preflight)
-export async function onRequestOptions() {
-  return new Response(null, {
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-    }
-  });
+// Gérer les requêtes OPTIONS (CORS preflight) — origines autorisées uniquement
+export async function onRequestOptions(context) {
+  const o = corsOrigin(context.request);
+  const h = { 'Vary': 'Origin' };
+  if (o) {
+    h['Access-Control-Allow-Origin'] = o;
+    h['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Content-Type, Authorization';
+  }
+  return new Response(null, { status: 204, headers: h });
 }

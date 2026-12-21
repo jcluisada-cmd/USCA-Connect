@@ -461,9 +461,9 @@ function onStructureChange() {
   if (s) {
     info.textContent = '';
     info.insertAdjacentHTML('afterbegin',
-      '<strong>' + s.nom + '</strong> — ' + s.ville +
-      (s.tel ? ' — Tél: ' + s.tel : '') +
-      (s.email ? ' — ' + s.email : ''));
+      '<strong>' + escH(s.nom) + '</strong> — ' + escH(s.ville) +
+      (s.tel ? ' — Tél: ' + escH(s.tel) : '') +
+      (s.email ? ' — ' + escH(s.email) : ''));
     updateEngagement(key);
   } else {
     info.textContent = '';
@@ -478,7 +478,7 @@ function updateEngagement(key) {
   var structName = s ? s.nom : "la structure d'accueil";
   container.textContent = '';
   container.insertAdjacentHTML('afterbegin',
-    '<p style="font-size:.78rem;color:var(--accent);font-weight:600;margin-bottom:.4rem">Règlement — ' + structName + '</p>' +
+    '<p style="font-size:.78rem;color:var(--accent);font-weight:600;margin-bottom:.4rem">Règlement — ' + escH(structName) + '</p>' +
     '<div class="engagement-text">' + text.replace(/\n/g, '<br>') + '</div>');
 }
 
@@ -531,7 +531,7 @@ function onMultiUpload(input, key) {
           var html = '';
           for (var m = 0; m < multiUploads[key].length; m++) {
             html += '<div style="display:flex;align-items:center;gap:.4rem;padding:.2rem 0;font-size:.73rem;color:var(--accent)">' +
-              '<span class="check check-ok">✓</span>' + multiUploads[key][m].name.substring(0, 30) +
+              '<span class="check check-ok">✓</span>' + escH(multiUploads[key][m].name.substring(0, 30)) +
               '<button class="btn btn-sm" style="color:var(--red);border:none;padding:0 .3rem;font-size:.7rem" onclick="removeMulti(\'' + key + '\',' + m + ')">✕</button>' +
             '</div>';
           }
@@ -553,7 +553,7 @@ function removeMulti(key, idx) {
     var html = '';
     for (var m = 0; m < multiUploads[key].length; m++) {
       html += '<div style="display:flex;align-items:center;gap:.4rem;padding:.2rem 0;font-size:.73rem;color:var(--accent)">' +
-        '<span class="check check-ok">✓</span>' + multiUploads[key][m].name.substring(0, 30) +
+        '<span class="check check-ok">✓</span>' + escH(multiUploads[key][m].name.substring(0, 30)) +
         '<button class="btn btn-sm" style="color:var(--red);border:none;padding:0 .3rem;font-size:.7rem" onclick="removeMulti(\'' + key + '\',' + m + ')">✕</button>' +
       '</div>';
     }
@@ -564,6 +564,10 @@ function removeMulti(key, idx) {
 // ============================================================
 // DATA HELPERS
 // ============================================================
+// Échappement HTML (S6) : toute donnée saisie / nom de fichier injecté via insertAdjacentHTML
+function escH(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 function V(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
 function R(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
 function C(name) { var checked = document.querySelectorAll('input[name="' + name + '"]:checked'); var arr = []; for (var i = 0; i < checked.length; i++) arr.push(checked[i].value); return arr; }
@@ -587,11 +591,11 @@ function collectP() {
 // REVIEW (step 6)
 // ============================================================
 function rvHTML(title, rows) {
-  var html = '<div class="review-section"><h4>' + title + '</h4>';
+  var html = '<div class="review-section"><h4>' + escH(title) + '</h4>';
   for (var i = 0; i < rows.length; i++) {
     var l = rows[i][0], v = rows[i][1];
     var val = Array.isArray(v) ? (v.length ? v.join(', ') : '—') : (v || '—');
-    html += '<div class="review-row"><span class="rl">' + l + '</span><span class="rv">' + val + '</span></div>';
+    html += '<div class="review-row"><span class="rl">' + escH(l) + '</span><span class="rv">' + escH(val) + '</span></div>';
   }
   html += '</div>';
   return html;
@@ -628,7 +632,7 @@ function buildReview() {
   var checkHtml = '<div class="card"><h3>✅ Checklist</h3>';
   for (var ck = 0; ck < items.length; ck++) {
     var ok = items[ck][1];
-    checkHtml += '<div class="checklist-item"><span class="check ' + (ok ? 'check-ok' : 'check-miss') + '">' + (ok ? '✓' : '✗') + '</span>' + items[ck][0] + '</div>';
+    checkHtml += '<div class="checklist-item"><span class="check ' + (ok ? 'check-ok' : 'check-miss') + '">' + (ok ? '✓' : '✗') + '</span>' + escH(items[ck][0]) + '</div>';
   }
   checkHtml += '</div>';
   var checkEl = document.getElementById('patient-checklist');

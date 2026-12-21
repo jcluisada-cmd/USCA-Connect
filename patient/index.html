@@ -845,7 +845,9 @@ function createEl(tag, classes, text) {
 var loginForm = document.getElementById('login-form');
 var btnLogin = document.getElementById('btn-login');
 
-loginForm.addEventListener('submit', async function() {
+loginForm.addEventListener('submit', async function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (btnLogin.disabled) return; // anti double soumission (submit natif + relais click)
   var room = document.getElementById('input-room').value.trim();
   var dob = document.getElementById('input-dob').value;
   if (!room || !dob) { showError('Veuillez remplir tous les champs'); return; }
@@ -859,7 +861,9 @@ loginForm.addEventListener('submit', async function() {
   } catch (err) { showError(err.message); }
   finally { btnLogin.disabled = false; btnLogin.textContent = 'Se connecter'; }
 });
-btnLogin.addEventListener('click', function() { loginForm.dispatchEvent(new Event('submit')); });
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+btnLogin.addEventListener('click', function(e) { e.preventDefault(); loginForm.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 function showError(msg) {
   var el = document.getElementById('login-error');
@@ -2431,13 +2435,14 @@ document.getElementById('btn-export-html').addEventListener('click', async funct
   H.push('<script>');
 
   // Données initiales
-  H.push('var INIT_DATA=' + JSON.stringify(initData) + ';');
+  // S7 : < et > échappés pour qu'une donnée contenant une balise de fermeture de script ne casse pas l'export
+  H.push('var INIT_DATA=' + JSON.stringify(initData).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + ';');
 
   // Composant craving-agenda.js (embarqué)
   H.push(agendaJs);
 
   // Fiches catalogue mini (juste pour l'affichage)
-  H.push('var FICHES=[' + fichesData.map(function(f,i){ return '{nom:"' + f.nom.replace(/"/g,'\\"') + '",cat:"' + f.cat.replace(/"/g,'\\"') + '",idx:' + i + '}'; }).join(',') + '];');
+  H.push('var FICHES=[' + fichesData.map(function(f,i){ return '{nom:' + JSON.stringify(String(f.nom)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + ',cat:' + JSON.stringify(String(f.cat)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + ',idx:' + i + '}'; }).join(',') + '];');
 
   // Storage helpers
   H.push('var STORE_KEY="usca_export_data";');
@@ -2525,7 +2530,7 @@ document.getElementById('btn-export-html').addEventListener('click', async funct
   // Sauvegarde HTML : re-génère le fichier avec données à jour
   H.push('function saveApp(){var d=loadData();var html=document.documentElement.outerHTML;');
   H.push('try{var parts=html.split("var INIT_DATA=");var after=parts[1].split(";var STORE_KEY");');
-  H.push('var newData=JSON.stringify({cravings:d.cravings,strategies:d.strategies,fiches:FICHES,exportDate:new Date().toISOString()});');
+  H.push('var newData=JSON.stringify({cravings:d.cravings,strategies:d.strategies,fiches:FICHES,exportDate:new Date().toISOString()}).replace(/</g,"\\\\u003c").replace(/>/g,"\\\\u003e");');
   H.push('var newHtml="<!DOCTYPE html><html lang=\\"fr\\">"+parts[0]+"var INIT_DATA="+newData+";var STORE_KEY"+after[1]+"</html>";');
   H.push('dl(newHtml,"text/html","usca-connect-mon-espace.html");}catch(e){alert("Erreur de sauvegarde. Utilisez \\"Exporter donn\u00e9es\\" comme alternative.");}}');
 
@@ -3345,7 +3350,7 @@ function showChambreBandeau(nouvelleChambre, session) {
     b.remove();
     // Mettre à jour le localStorage
     session.chambre = nouvelleChambre;
-    localStorage.setItem('patient_session', JSON.stringify(session));
+    (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify(session));
   });
   b.appendChild(close);
 

@@ -140,10 +140,8 @@
       window.location.href = '../';
     });
 
-    document.getElementById('btn-theme').addEventListener('click', function() {
-      if (window.theme && typeof window.theme.toggle === 'function') window.theme.toggle();
-      else document.documentElement.classList.toggle('dark');
-    });
+    // Bouton thème : le listener est déjà posé par shared/theme.js (bascule + persistance).
+    // Un 2e listener ici annulait la bascule (double toggle → aucun effet visible).
 
     document.getElementById('btn-appel-medecins').addEventListener('click', appelerMedecins);
 
@@ -373,7 +371,7 @@
       var profileIds = medecins.map(function(m){ return m.id; });
       var res = await sb.functions.invoke('send-push', {
         body: {
-          target_profile_ids: profileIds,
+          profile_ids: profileIds,
           title: 'Poste de Soins USCA',
           body: 'Le poste de soins vous demande',
           url: '/admin/'
@@ -395,7 +393,7 @@
       }
       var res = await sb.functions.invoke('send-push', {
         body: {
-          target_patient_id: patientId,
+          patient_id: patientId,
           title: 'USCA',
           body: 'Merci de vous présenter au poste de soins',
           url: '/patient/'
@@ -1105,6 +1103,11 @@
     document.body.appendChild(overlay);
     input.focus();
     input.select();
+  }
+
+  // Service Worker : offline + mises à jour du cache (comme admin/, extern/, patient/)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('../sw.js').catch(function(){});
   }
 
   </script>

@@ -1081,7 +1081,9 @@ const loginForm = document.getElementById('login-form');
 const loginError = document.getElementById('login-error');
 const btnLogin = document.getElementById('btn-login');
 
-loginForm.addEventListener('submit', async () => {
+loginForm.addEventListener('submit', async (e) => {
+  if (e && e.preventDefault) e.preventDefault();
+  if (btnLogin.disabled) return; // anti double soumission (submit natif + relais click)
   const email = document.getElementById('input-email').value.trim();
   const password = document.getElementById('input-password').value;
   if (!email || !password) { showLoginError('Veuillez remplir tous les champs'); return; }
@@ -1101,7 +1103,9 @@ loginForm.addEventListener('submit', async () => {
   }
 });
 
-btnLogin.addEventListener('click', () => loginForm.dispatchEvent(new Event('submit')));
+// Le clic sur ce bouton type=submit déclenche déjà le submit natif : ce relais ne sert que de filet
+// (WebView). Le garde `disabled` en tête du handler empêche la double soumission.
+btnLogin.addEventListener('click', (e) => { e.preventDefault(); loginForm.dispatchEvent(new Event('submit', { cancelable: true })); });
 
 function showLoginError(msg) {
   loginError.textContent = msg;
@@ -1113,10 +1117,28 @@ let loadedPatients = [];
 let loadedAlertes = [];
 let loadedPermissions = [];
 let loadedMessagesPatients = []; // messages envoyés par patients (cree_par null), pour badge non-lu carte dashboard
-let currentProfile = null;
+// `var` (et non `let`) : l'iframe Toolbox lit window.parent.currentProfile pour filtrer les modules par rôle
+var currentProfile = null;
+
+// ── Garde de rôle (S5) : le dashboard soignant est réservé aux rôles cliniques/administratifs
+//    (ou is_admin). Les autres rôles sont renvoyés vers leur portail. Garde UI uniquement :
+//    l'accès aux données reste contrôlé par les RLS Supabase.
+const ADMIN_ALLOWED_ROLES = ['medecin', 'ide', 'psychologue', 'pharmacien', 'secretaire'];
+function redirectIfNotAdminRole(profile) {
+  if (profile && (profile.is_admin === true || ADMIN_ALLOWED_ROLES.indexOf(profile.role) !== -1)) return false;
+  var role = profile && profile.role;
+  var dest = role === 'etudiant_ide' ? '../etudiant/' : role === 'externe' ? '../extern/' : role === 'pds' ? '../pds/' : null;
+  if (dest) { window.location.replace(dest); return true; }
+  // Rôle inconnu : déconnexion puis retour au login (évite une boucle avec l'auto-redirect de index.html)
+  Promise.resolve().then(function() { return auth.logoutStaff(); }).catch(function() {}).then(function() {
+    window.location.replace('../');
+  });
+  return true;
+}
 
 // ── Afficher l'app admin ──
 function showAdminApp(profile) {
+  if (redirectIfNotAdminRole(profile)) return;
   currentProfile = profile;
   // P5 -- applique le filtrage des modules selon le rôle (no-op pour admin)
   if (window.moduleVisibility) window.moduleVisibility.apply(profile);
@@ -1844,7 +1866,7 @@ document.getElementById('btn-view-as-patient').addEventListener('click', functio
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
   // Injecter une session patient temporaire dans localStorage
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id,
     prenom: p.prenom,
     chambre: p.numero_chambre,
@@ -1861,7 +1883,7 @@ document.getElementById('btn-view-as-patient').addEventListener('click', functio
 document.getElementById('btn-export-pdf-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -1873,7 +1895,7 @@ document.getElementById('btn-export-pdf-admin').addEventListener('click', functi
 document.getElementById('btn-export-html-admin').addEventListener('click', function() {
   if (!selectedPatientForDetail) return;
   var p = selectedPatientForDetail;
-  localStorage.setItem('patient_session', JSON.stringify({
+  (window.safeStorage || localStorage).setItem('patient_session', JSON.stringify({
     id: p.id, prenom: p.prenom, chambre: p.numero_chambre,
     programme_id: p.programme_id, substance: p.substance_principale,
     expires: Date.now() + 2 * 60 * 60 * 1000, admin_preview: true
@@ -2022,7 +2044,7 @@ function renderPostcureStatut(patient) {
         try {
           await db.updatePostcureStatut(patient.id, k, this.checked);
           patient.postcure_statut = patient.postcure_statut || {};
-          if (this.checked) { patient.postcure_statut[k] = new Date().toISOString().split('T')[0]; }
+          if (this.checked) { patient.postcure_statut[k] = window.localDateStr(); }
           else { delete patient.postcure_statut[k]; }
           renderPostcureStatut(patient);
         } catch(e) { console.warn(e); this.checked = !this.checked; }
@@ -3247,6 +3269,7 @@ async function renderComptes() {
         btnDel.appendChild(createTrashSvg());
         (function(profileId, nom) {
           btnDel.addEventListener('click', async function() {
+            if (currentProfile && currentProfile.id === profileId) { alert('Vous ne pouvez pas supprimer votre propre compte.'); return; }
             if (!confirm('Supprimer définitivement le compte de ' + nom + ' ?\n\nCette action supprime le profil ET le compte de connexion.')) return;
             try {
               // 1. Retirer la personne des animateurs de groupes (belt-and-suspenders : la FK CASCADE sur profiles s'en charge aussi depuis v23)
@@ -4024,7 +4047,8 @@ document.getElementById('btn-export-vierge').addEventListener('click', async fun
     H += '</div></div>';
 
     // JS
-    H += '<script>var INIT_DATA=' + JSON.stringify(initData) + ';' + agendaJs;
+    // S7 : < et > échappés pour qu'une donnée contenant une balise de fermeture de script ne casse pas l'export
+    H += '<script>var INIT_DATA=' + JSON.stringify(initData).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + ';' + agendaJs;
     H += ';var STORE_KEY="usca_export_data";function loadData(){var d=localStorage.getItem(STORE_KEY);if(d)return JSON.parse(d);var init={cravings:[],strategies:[]};localStorage.setItem(STORE_KEY,JSON.stringify(init));return init}function saveData(d){localStorage.setItem(STORE_KEY,JSON.stringify(d))}var appData=loadData();';
     H += 'function openPanel(id){document.getElementById("panel-"+id).classList.add("open");if(id==="agenda")initAgenda();if(id==="strategies")renderStrategies()}function closePanel(id){document.getElementById("panel-"+id).classList.remove("open")}';
     H += 'function applyTheme(dark){if(dark){document.documentElement.classList.add("dark");document.getElementById("icon-sun").style.display="";document.getElementById("icon-moon").style.display="none"}else{document.documentElement.classList.remove("dark");document.getElementById("icon-sun").style.display="none";document.getElementById("icon-moon").style.display=""}}if(localStorage.getItem("usca_theme")==="dark")applyTheme(true);document.getElementById("btn-theme").addEventListener("click",function(){var d=document.documentElement.classList.contains("dark");applyTheme(!d);localStorage.setItem("usca_theme",d?"light":"dark")});';
@@ -4041,7 +4065,7 @@ document.getElementById('btn-export-vierge').addEventListener('click', async fun
     H += 'function initAgenda(){initCravingAgenda("agenda-container",{getData:function(){return Promise.resolve(appData.cravings)}})}';
     H += 'var CAT_CONFIG=[{id:"situation",label:"Situations à risque",color:"#fecaca",btnColor:"#ef4444",placeholder:"Ex: Quand je passe devant le bar"},{id:"emotion",label:"Émotions déclenchantes",color:"#bfdbfe",btnColor:"#3b82f6",placeholder:"Ex: Quand je me sens seul"},{id:"pensee",label:"Pensées pièges",color:"#fde68a",btnColor:"#f59e0b",placeholder:"Ex: Juste un verre..."},{id:"action",label:"Actions alternatives",color:"#a7f3d0",btnColor:"#10b981",placeholder:"Ex: 10 respirations profondes"},{id:"contact",label:"Personnes ressources",color:"#c7d2fe",btnColor:"#4F46E5",placeholder:"Ex: Mon frère Paul"}];';
     H += 'function renderStrategies(){var body=document.getElementById("strategies-body");body.textContent="";var edu=document.createElement("div");edu.style.cssText="background:#eef2ff;border:1px solid #c7d2fe;border-radius:16px;padding:20px;margin-bottom:16px";edu.innerHTML="<p style=\\"font-size:15px;font-weight:700;color:#312e81;margin-bottom:8px\\">Comprendre le craving</p><p style=\\"font-size:13px;color:#4338ca;line-height:1.6\\">Le craving est une envie intense et <b>temporaire</b>. Il monte, atteint un pic, puis redescend en 15-30 minutes. Construisez votre plan ci-dessous.</p>";body.appendChild(edu);CAT_CONFIG.forEach(function(cat){var sec=document.createElement("div");sec.style.cssText="background:white;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:12px";var title=document.createElement("p");title.style.cssText="font-size:14px;font-weight:700;margin-bottom:8px";title.textContent=cat.label;sec.appendChild(title);var row=document.createElement("div");row.className="input-row";var inp=document.createElement("input");inp.placeholder=cat.placeholder;var btn=document.createElement("button");btn.textContent="+";btn.style.background=cat.btnColor;btn.addEventListener("click",function(){var t=inp.value.trim();if(!t)return;appData.strategies.push({categorie:cat.id,texte:t,id:"s"+Date.now()});saveData(appData);inp.value="";renderStrategies()});row.appendChild(inp);row.appendChild(btn);sec.appendChild(row);var items=appData.strategies.filter(function(s){return s.categorie===cat.id});items.forEach(function(s){var card=document.createElement("div");card.className="strat-card";card.style.background=cat.color;card.textContent=s.texte;var del=document.createElement("button");del.className="strat-del";del.textContent="×";del.addEventListener("click",function(){appData.strategies=appData.strategies.filter(function(x){return x.id!==s.id&&x.texte!==s.texte});saveData(appData);renderStrategies()});card.appendChild(del);sec.appendChild(card)});body.appendChild(sec)})}';
-    H += 'function saveApp(){var d=loadData();var html=document.documentElement.outerHTML;try{var parts=html.split("var INIT_DATA=");var after=parts[1].split(";var STORE_KEY");var newData=JSON.stringify({cravings:d.cravings,strategies:d.strategies,fiches:[],exportDate:new Date().toISOString()});var newHtml="<!DOCTYPE html><html lang=\\"fr\\">"+parts[0]+"var INIT_DATA="+newData+";var STORE_KEY"+after[1]+"</html>";dl(newHtml,"text/html","usca-connect-mon-espace.html")}catch(e){alert("Utilisez Exporter comme alternative")}}';
+    H += 'function saveApp(){var d=loadData();var html=document.documentElement.outerHTML;try{var parts=html.split("var INIT_DATA=");var after=parts[1].split(";var STORE_KEY");var newData=JSON.stringify({cravings:d.cravings,strategies:d.strategies,fiches:[],exportDate:new Date().toISOString()}).replace(/</g,"\\\\u003c").replace(/>/g,"\\\\u003e");var newHtml="<!DOCTYPE html><html lang=\\"fr\\">"+parts[0]+"var INIT_DATA="+newData+";var STORE_KEY"+after[1]+"</html>";dl(newHtml,"text/html","usca-connect-mon-espace.html")}catch(e){alert("Utilisez Exporter comme alternative")}}';
     H += 'function exportJson(){var d=loadData();dl(JSON.stringify(d,null,2),"application/json","usca-donnees-"+new Date().toISOString().split("T")[0]+".json")}';
     H += 'document.getElementById("import-file").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(d.cravings&&d.strategies){var existing=loadData();var existingDates=existing.cravings.map(function(c){return c.horodatage});d.cravings.forEach(function(c){if(existingDates.indexOf(c.horodatage)===-1)existing.cravings.push(c)});existing.strategies=d.strategies;saveData(existing);appData=existing;alert("Données importées !");location.reload()}else{alert("Fichier non reconnu")}}catch(err){alert("Erreur de lecture")}};r.readAsText(f);this.value=""});';
     H += 'function dl(content,type,name){var b=new Blob([content],{type:type+";charset=utf-8"});var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u)}';

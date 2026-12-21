@@ -23,14 +23,20 @@ const DEFAULT_MODULES = {
   etudiant_ide: ['livret']
 };
 
+// CORS : l'app appelle cette Function en same-origin ; on ne renvoie
+// Access-Control-Allow-Origin que pour la prod et ses previews Cloudflare Pages.
+function corsOrigin(request) {
+  const origin = request.headers.get('Origin') || '';
+  if (/^https:\/\/([a-z0-9-]+\.)?usca-connect\.pages\.dev$/i.test(origin)) return origin;
+  return null;
+}
+
 export async function onRequestPost(context) {
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = context.env;
 
-  // Headers CORS pour les requêtes depuis l'app
-  const headers = {
-    'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*'
-  };
+  const headers = { 'Content-Type': 'application/json', 'Vary': 'Origin' };
+  const allowed = corsOrigin(context.request);
+  if (allowed) headers['Access-Control-Allow-Origin'] = allowed;
   const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
 
   if (!SUPABASE_SERVICE_ROLE_KEY) {
@@ -121,15 +127,18 @@ export async function onRequestPost(context) {
     return reply(200, { success: true, id: created.id });
 
   } catch (e) {
-    return reply(500, { error: e.message });
+    console.error('create-user error:', e);
+    return reply(500, { error: 'Erreur interne' });
   }
 }
 
 // Gérer les requêtes OPTIONS (CORS preflight)
-export async function onRequestOptions() {
+export async function onRequestOptions(context) {
+  const allowed = corsOrigin(context.request);
   return new Response(null, {
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      ...(allowed ? { 'Access-Control-Allow-Origin': allowed } : {}),
+      'Vary': 'Origin',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     }

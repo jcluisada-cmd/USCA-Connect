@@ -21,6 +21,22 @@ const safeStorage = (() => {
 })();
 const hasLocalStorage = safeStorage === localStorage;
 window._uscaHasLocalStorage = hasLocalStorage;
+window.safeStorage = safeStorage;
+
+// JSON.parse protégé : une valeur corrompue en storage ne doit pas casser le chargement de la page
+window.safeJsonParse = function(raw, fallback) {
+  if (raw == null || raw === '') return fallback === undefined ? null : fallback;
+  try { return JSON.parse(raw); } catch (e) {
+    console.warn('[USCA] JSON invalide ignoré', e);
+    return fallback === undefined ? null : fallback;
+  }
+};
+
+// Date locale YYYY-MM-DD (toISOString renvoie la date UTC : décalage d'un jour entre 0h et 1h/2h en France)
+window.localDateStr = function(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
 
 // ── Init client Supabase ──
 // v4.56 — Identité patient côté PostgREST (rôle `patient_app`, migration v46).
@@ -191,12 +207,14 @@ window.db = {
 
   /** Liste des groupes du jour */
   async getGroupesDuJour() {
-    const today = new Date().toISOString().split('T')[0];
+    // Bornes du jour LOCAL converties en UTC (horaire = timestamptz)
+    const debut = new Date(); debut.setHours(0, 0, 0, 0);
+    const fin = new Date(debut); fin.setDate(fin.getDate() + 1);
     const { data, error } = await sb
       .from('groupes')
       .select('*')
-      .gte('horaire', today + 'T00:00:00')
-      .lte('horaire', today + 'T23:59:59')
+      .gte('horaire', debut.toISOString())
+      .lt('horaire', fin.toISOString())
       .order('horaire');
     if (error) throw error;
     return data;
@@ -856,10 +874,13 @@ window.db = {
    * value (string)  → on stocke la valeur telle quelle (structure, date_postcure…)
    * value falsy     → suppression de la clé */
   async updatePostcureStatut(patientId, key, value) {
-    const { data: patient } = await sb.from('patients').select('postcure_statut').eq('id', patientId).single();
+    const { data: patient, error: selectError } = await sb.from('patients').select('postcure_statut').eq('id', patientId).single();
+    // Sans ce contrôle, un échec de lecture (réseau, RLS) donnait statut = {} et l'update
+    // écrasait tout le postcure_statut existant avec une seule clé.
+    if (selectError) throw selectError;
     const statut = patient?.postcure_statut || {};
     if (value === true) {
-      statut[key] = new Date().toISOString().split('T')[0];
+      statut[key] = window.localDateStr();
     } else if (value) {
       statut[key] = value;
     } else {

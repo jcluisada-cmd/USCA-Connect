@@ -1,26 +1,20 @@
 # HANDOFF — USCA Connect
 
 > Point d'entrée pour reprendre le travail. Lire ce fichier en premier, avant `STATE.md` /
-> `DECISIONS.md`. Mis à jour au 2026-09-28 (checkpoint consolidé de toutes les sessions du jour,
-> avant archivage des sessions).
+> `DECISIONS.md`. Mis à jour au 2026-12-21 (v4.58).
 
 ## Current objective
 
-Pas de tâche en vol. La journée du 2026-09-28 a traité l'audit externe (faille `profiles`, Toolbox,
-QCM externe). Un seul chantier est **fini mais non fusionné** : création des comptes soignants
-côté serveur (branche `claude/wonderful-colden-130189`).
+Fin du chantier sécurité (audit Gemini) : fusionner la PR #12 (v4.58) puis exécuter les migrations v49 et v50.
+Ensuite : tests réels par JC, puis remplissage des PDF d'admission des post-cures (attente de PDF exemples).
 
 ## Current state
 
-- **Sur `main` et en prod** (`19b3618`, SW `usca-v4.53`) :
-  - v4.51 — faille `profiles` + bouton ↺ externe ; migration v42 **exécutée** (vérifié en BDD live 2026-09-28).
-  - v4.52 — Toolbox Vite : liens internes en chemins absolus (lot A du plan).
-  - PR #3 — faits périmés corrigés dans les fichiers d'instructions Claude.
-  - v4.53 — 4 bugs QCM externe (lot B) : reprise d'une session complète, bouton Suivant à double action,
-    carte « Signalements QCM » ajoutée, filtre `user_id` dans `QCMEngine.getMy*`.
-- **Fini, non fusionné** : création de comptes côté serveur (`0f35156`, branche poussée). Numérotée « v4.52 »
-  par erreur → à renuméroter v4.54. Migration v43 **non exécutée**.
-- **À faire** : lot C du plan (contenu QCM EDN, validation clinique JC) ; backlog dans `STATE.md`.
+- **En prod** : v4.57 (comptes soignants côté serveur, connexion patient signée, push verrouillé, rôle `patient_app`,
+  RLS par patient — migrations v43 à v48 exécutées).
+- **PR #12 (v4.58)** : reprise des PR #5/#6, mode tuteur médecins/IDE, CORS, v49/v50, retrait de `module_post-cure/`.
+- **Actions JC en attente** : « Allow new users to sign up » à décocher, mot de passe PdS, tests réels.
+- Backlog et plan d'ensemble : `STATE.md`.
 
 ## Important changes (2026-09-28, sur main)
 
@@ -31,12 +25,10 @@ côté serveur (branche `claude/wonderful-colden-130189`).
 
 ## Decisions needed to continue
 
-- **Fusionner la branche « comptes côté serveur »** (JC) — puis, dans l'ordre : déployer, tester une création
-  de compte depuis admin/, exécuter `migrations/supabase-migration-v43.sql`, désactiver « Allow new users to
-  sign up » (Supabase → Auth).
-- **Rôles du mode tuteur** (`extern/index.html` ~l.789) : restreindre à médecin/admin ou corriger la doc.
 - **Lot C QCM** : valider chaque correction clinique proposée dans le plan avant application.
-- Toujours en attente (2026-09-22) : RLS `patients` lisible en anon — spec d'impact d'abord.
+- **Post-cure PDF** : JC doit fournir 2-3 PDF d'admission de cliniques pour cadrer le remplissage automatique.
+- Tranchées le 2026-12-21 : externes gardent l'accès aux patients ; mode tuteur = médecins + IDE + admin ;
+  étudiant IDE sans accès patients (reco appliquée, réversible) ; `module_post-cure/` retiré.
 
 ## Verification
 
@@ -67,8 +59,8 @@ côté serveur (branche `claude/wonderful-colden-130189`).
 
 ## Next action
 
-Rebaser `claude/wonderful-colden-130189` sur `main`, renuméroter en v4.54 (CHANGELOG, CLAUDE.md, `sw.js`),
-`node --check`, pousser sur `main`, puis faire tester une création de compte à JC avant la migration v43.
+Fusionner la PR #12, exécuter v49 puis v50 (déjà validées dans une transaction annulée), vérifier les advisors
+Supabase, puis préparer la fiche de tests réels pour JC.
 
 ## Read if needed
 
