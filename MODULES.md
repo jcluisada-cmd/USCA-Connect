@@ -280,6 +280,13 @@ Entre 2 stages → ✏️ modifier l'identité + ⋯ réinitialiser progression 
 ### Données partagées (`shared/postcure-structures.js`)
 14 structures post-cure (engagements, checklists).
 
+### Formulaires officiels des cliniques (v4.59, `shared/postcure-pdf.js`)
+- PDF vierges dans `postcure/formulaires/<clé>.pdf` (aucune donnée patient). Gabarits : `epinettes`, `concorde`.
+- Remplissage dans le navigateur avec pdf-lib (`shared/vendor/pdf-lib.min.js`, chargé à la demande par `PostcurePDF.charger()`), par superposition de texte et de croix aux coordonnées (points, origine en haut à gauche, mesurées avec pdfplumber).
+- Chaque champ a `qui: 'p'|'m'`. Volet patient → `qui:['p']` + signature. Volet médecin → `qui:['m']` sur le PDF patient déposé (upload `dossier_patient`), sinon `['p','m']` avec l'identité seule.
+- Texte trop long → « …(*) » + page annexe. Caractères hors WinAnsi → « ? ».
+- Ajouter une clinique : déposer son PDF dans `postcure/formulaires/`, mesurer les cadres (pdfplumber : `words` + `rects`), ajouter un gabarit dans `G`, vérifier le rendu (pdftoppm). Les PDF à champs de formulaire pourraient être remplis par nom de champ (non implémenté, aucun cas pour l'instant).
+
 ### Dashboard
 - Accordion "Dossier post-cure" dans Chambre XX
 - Structure + date
