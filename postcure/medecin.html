@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="../shared/postcure-structures.js"></script>
+<script src="../shared/postcure-pdf.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
 :root{--bg:#f0f5f5;--surface:#fff;--surface-alt:#f5f9f9;--ink:#102743;--ink-soft:#3a5568;--ink-muted:#7a8e9e;--accent:#1a6b6a;--accent-dark:#102743;--accent-light:#d5ecec;--accent-bg:#e8f4f4;--teal:#407a91;--border:#cddde0;--radius:10px;--shadow:0 1px 3px rgba(16,39,67,.06),0 4px 12px rgba(16,39,67,.04);--red:#a03030}
@@ -200,6 +201,7 @@ html.dark .security{background:#134e4a;color:#6ee7b7}
 <div class="field"><label>Bilan bio</label><div class="upload-zone"><input type="file" accept="image/*,application/pdf" onchange="onUpload(this,'bio')"><div class="icon">🔬</div><p>Import</p></div></div>
 <div class="field"><label>Compte rendu</label><div class="upload-zone"><input type="file" accept="image/*,application/pdf" onchange="onUpload(this,'crh')"><div class="icon">📄</div><p>Import</p></div></div>
 </div>
+<div class="field" id="dossier_patient_field"><label>Dossier officiel déjà rempli par le patient (facultatif)</label><div class="hint">Si le patient vous a envoyé son ZIP, déposez ici le fichier « 00_Dossier_… ». Vos réponses médicales seront ajoutées sur le même formulaire. Sinon, un formulaire vierge de la clinique est utilisé.</div><div class="upload-zone"><input type="file" accept="application/pdf" onchange="onUpload(this,'dossier_patient')"><div class="icon">🏥</div><p>Import</p></div></div>
 <div class="field"><label>Autres documents médicaux</label><div class="hint">Courrier spécialiste, imagerie, ECG, résultats complémentaires…</div><div class="upload-zone"><input type="file" accept="image/*,application/pdf" multiple onchange="onMultiUpload(this,'medecin_autres')"><div class="icon">📁</div><p>Ajouter un ou plusieurs fichiers</p></div><div id="medecin_autres_list"></div></div>
 </div>
 
@@ -209,7 +211,7 @@ html.dark .security{background:#134e4a;color:#6ee7b7}
 <!-- ACTION BUTTONS -->
 <div class="output-box" style="border-color:var(--teal)">
 <h3>🩺 Dossier médical</h3>
-<p>PDF médical confidentiel + ordonnance + bilan bio + CRH + documents médicaux</p>
+<p>PDF médical confidentiel + ordonnance + bilan bio + CRH + documents médicaux. Pour les cliniques dont le formulaire officiel est intégré (Épinettes, La Concorde), ce formulaire est aussi rempli automatiquement et ajouté au ZIP.</p>
 <button class="btn btn-primary" onclick="generateMedecin()" style="font-size:.9rem;padding:.7rem 1.8rem">📥 Télécharger le dossier médical (ZIP)</button>
 </div>
 
@@ -540,7 +542,27 @@ function generateMedecin(){
   footer(d2);
   zip.file('01_Medical_'+p.nom+'_CONFIDENTIEL.pdf',d2.output('blob'));
   var idx=2;idx=addToZip(zip,['ordo','bio','crh'],idx);idx=addMulti(zip,'medecin_autres',idx);
-  dlZip(zip,'Medical_'+p.prenom+'_'+p.nom+'_'+m.date.replace(/\//g,'-')+'.zip');
+  var nomZip='Medical_'+p.prenom+'_'+p.nom+'_'+m.date.replace(/\//g,'-')+'.zip';
+  var PP=window.PostcurePDF;
+  if(!PP||!PP.aGabarit(p.postcure)){dlZip(zip,nomZip);return;}
+  // Formulaire officiel de la clinique, rempli dans le navigateur (rien n'est envoyé au serveur)
+  var base=uploads.dossier_patient, opts;
+  if(base){
+    var bin=atob(base.data.split(',')[1]), arr=new Uint8Array(bin.length);
+    for(var j=0;j<bin.length;j++)arr[j]=bin.charCodeAt(j);
+    opts={base:arr,qui:['m']};
+  } else opts={qui:['p','m']};
+  showToast('Remplissage du formulaire '+PP.nom(p.postcure)+'\u2026');
+  PP.charger().then(function(){
+    return PP.remplir(p.postcure,{p:{nom:p.nom,prenom:p.prenom,ddn:p.ddn},m:m},opts);
+  }).then(function(bytes){
+    zip.file('00_Dossier_'+p.postcure+'_'+p.nom+'.pdf',bytes);
+    dlZip(zip,nomZip);
+  }).catch(function(e){
+    console.error('[postcure] formulaire officiel',e);
+    alert('Le formulaire officiel de la clinique n\u2019a pas pu \u00eatre rempli ('+e.message+'). Le ZIP est t\u00e9l\u00e9charg\u00e9 sans lui.');
+    dlZip(zip,nomZip);
+  });
 }
 
 // ============================================================

@@ -5,6 +5,8 @@
 
 ## Version courante
 
+**v4.59** (2026-12-21, SW `usca-v4.59`) — formulaires officiels Épinettes et La Concorde remplis automatiquement (volets patient et médecin, 100 % navigateur). Autres cliniques : à ajouter quand JC fournit leurs PDF.
+
 **v4.58** (2026-12-21, PR #12, SW `usca-v4.58`) — correctifs des anciennes PR #5/#6 repris (Toolbox par rôle,
 dates locales, SW durci, XSS post-cure, CORS des Functions), mode tuteur externe réservé médecins/IDE/admin,
 migrations v49 (données patients refusées à l'étudiant IDE ; patient_app limité à id/nom/email/role de `profiles`)

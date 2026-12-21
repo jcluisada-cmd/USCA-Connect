@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
 <script src="../shared/postcure-structures.js"></script>
+<script src="../shared/postcure-pdf.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
 :root{--bg:#f0f5f5;--surface:#fff;--surface-alt:#f5f9f9;--ink:#102743;--ink-soft:#3a5568;--ink-muted:#7a8e9e;--accent:#1a6b6a;--accent-dark:#102743;--accent-light:#d5ecec;--accent-bg:#e8f4f4;--teal:#407a91;--border:#cddde0;--radius:10px;--shadow:0 1px 3px rgba(16,39,67,.06),0 4px 12px rgba(16,39,67,.04);--red:#a03030}
@@ -857,7 +858,21 @@ function generatePatient() {
   var idx = 3;
   idx = addToZip(zip, ['id_r', 'id_v', 'mut_r', 'mut_v'], idx);
   idx = addMulti(zip, 'patient_autres', idx);
-  dlZip(zip, 'Patient_' + p.nom + '_' + p.prenom + '_' + p.date.replace(/\//g, '-') + '.zip');
+  var nomZip = 'Patient_' + p.nom + '_' + p.prenom + '_' + p.date.replace(/\//g, '-') + '.zip';
+  var PP = window.PostcurePDF;
+  if (!PP || !PP.aGabarit(p.postcure)) { dlZip(zip, nomZip); return; }
+  // Formulaire officiel de la clinique, rempli dans le navigateur (rien n'est envoyé au serveur)
+  showToast('Remplissage du formulaire ' + PP.nom(p.postcure) + '\u2026');
+  PP.charger().then(function() {
+    return PP.remplir(p.postcure, { p: p, m: {}, sig: getSigData('engagement') }, { qui: ['p'] });
+  }).then(function(bytes) {
+    zip.file('00_Dossier_' + p.postcure + '_' + p.nom + '.pdf', bytes);
+    dlZip(zip, nomZip);
+  }).catch(function(e) {
+    console.error('[postcure] formulaire officiel', e);
+    alert('Le formulaire officiel de la clinique n\u2019a pas pu \u00eatre rempli (' + e.message + '). Le ZIP est t\u00e9l\u00e9charg\u00e9 sans lui.');
+    dlZip(zip, nomZip);
+  });
 }
 
 // ============================================================

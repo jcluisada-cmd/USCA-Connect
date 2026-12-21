@@ -1,6 +1,6 @@
 # USCA Connect — Référence projet
 
-> **Version courante** : v4.58 (2026-12-21) — correctifs des PR #5/#6 repris (Toolbox par rôle, dates locales, SW durci, XSS post-cure, CORS), mode tuteur médecins/IDE, migrations v49 (droits par rôle) et v50 (advisors) (SW `usca-v4.58`).
+> **Version courante** : v4.59 (2026-12-21) — formulaires officiels des post-cures (Épinettes, La Concorde) remplis automatiquement dans le navigateur (SW `usca-v4.59`). Avant : v4.58 correctifs PR #5/#6, migrations v49/v50.
 > Détail de cette release et des précédentes : `CHANGELOG.md` (1 ligne/version), `CLAUDE_ARCHIVE.md` §B (détail).
 > **État actuel, backlog, git** : `.claude/context/STATE.md`. **Décisions passées** : `.claude/context/DECISIONS.md`. **Reprise de session** : `.claude/context/HANDOFF.md`.
 
@@ -46,7 +46,7 @@ Développeur principal : **Dr JC Luisada**, psychiatre addictologue à l'USCA.
 | **URL production** | https://usca-connect.pages.dev |
 | **Hébergement** | Cloudflare Pages (auto-deploy sur `git push main`) |
 | **BDD & Auth** | Supabase — pydxfoqxgvbmknzjzecn.supabase.co |
-| **Service Worker** | `usca-v4.58` |
+| **Service Worker** | `usca-v4.59` |
 | **Client Git** | GitHub Desktop |
 | **Chemin local** | `C:\Users\jclui\Documents\USCA-Connect\` |
 | **Mot de passe staff commun** | `usca_c15` |
@@ -91,7 +91,7 @@ USCA-Connect/
 ├── staff/toolbox-app/         ← Toolbox V1 (sous-app Vite, `dist/` en iframe dans admin/extern/etudiant)
 ├── staff/toolbox.html          ← Ancienne Toolbox Babel (conservée pour les liens du livret IFSI)
 ├── data/                       ← Base QCM EDN (lazy-loaded)
-├── postcure/                   ← Module post-cure (volets séparés)
+├── postcure/                   ← Module post-cure (volets séparés ; formulaires/ = PDF officiels vierges des cliniques)
 ├── shared/                     ← Modules JS partagés (supabase, auth, planning, fiches, etc.)
 ├── functions/api/delete-user.js ← Cloudflare Function proxy suppression compte (admin)
 ├── functions/api/create-user.js ← Cloudflare Function création compte soignant (admin, v4.54)

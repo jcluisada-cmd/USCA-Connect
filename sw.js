@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usca-v4.58';
+const CACHE_NAME = 'usca-v4.59';
 
 // ── Configuration Push (partagé avec patient/index.html) ──
 const SUPABASE_URL_BASE = 'https://pydxfoqxgvbmknzjzecn.supabase.co';
@@ -67,6 +67,7 @@ const LOCAL_ASSETS = [
   './shared/craving-agenda.js',
   './shared/planning-groupes.js',
   './shared/postcure-structures.js',
+  './shared/postcure-pdf.js',
   // ── MetaboScope (sous-app React/Vite intégrée en iframe — v4.25) ──
   // Seuls index.html + favicon + icon sont pré-cachés. Les bundles JS/CSS hashés
   // (./metaboscope/dist/assets/index-*.{js,css}) sont cachés au runtime via la
