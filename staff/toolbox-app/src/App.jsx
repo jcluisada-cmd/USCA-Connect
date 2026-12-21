@@ -1,356 +1,14 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react'
-
-/* ══════════════════════ SVG ICONS ══════════════════════ */
-const I = {
-  home: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>,
-  pill: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>,
-  calendar: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>,
-  calc: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>,
-  menu: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>,
-  brain: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg>,
-  alert: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>,
-  building: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>,
-  steth: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>,
-  scale: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>,
-  chevR: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
-  chevD: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>,
-  chevL: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
-  check: (c,s=12) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>,
-  checkCircle: (c,s=14) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>,
-  alertCircle: (c,s=14) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>,
-  activity: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>,
-  reset: (c,s=14) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>,
-  search: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
-  heart: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>,
-  star: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-  thermo: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>,
-  zap: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>,
-  shield: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>,
-  trend: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
-  download: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>,
-  msgSquare: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
-  send: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>,
-  copy: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>,
-  plus: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>,
-  clipboard: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>,
-  grip: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></svg>,
-  trash: (c,s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>,
-  book: (c,s=20) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>,
-};
-
-/* ══════════════════════ COLORS ══════════════════════ */
-/* Couleurs en variables CSS (définies dans styles.css : :root = light, html.dark = dark).
-   Le toggle dark bascule juste la classe .dark sur <html> → le navigateur recalcule
-   toutes les couleurs instantanément, SANS reload ni re-render React (v4.45). */
-const C = {
-  n: { 50:"var(--c-n-50)",100:"var(--c-n-100)",200:"var(--c-n-200)",300:"var(--c-n-300)",400:"var(--c-n-400)",500:"var(--c-n-500)",600:"var(--c-n-600)",700:"var(--c-n-700)",800:"var(--c-n-800)",900:"var(--c-n-900)" },
-  t: { 50:"var(--c-t-50)",100:"var(--c-t-100)",200:"var(--c-t-200)",300:"var(--c-t-300)",400:"var(--c-t-400)",500:"var(--c-t-500)",600:"var(--c-t-600)",700:"var(--c-t-700)",800:"var(--c-t-800)",900:"var(--c-t-900)" },
-  a: { 50:"var(--c-a-50)",100:"var(--c-a-100)",200:"var(--c-a-200)",300:"var(--c-a-300)",400:"var(--c-a-400)",500:"var(--c-a-500)",600:"var(--c-a-600)",700:"var(--c-a-700)",800:"var(--c-a-800)",900:"var(--c-a-900)" },
-  r: { 100:"var(--c-r-100)",500:"var(--c-r-500)",600:"var(--c-r-600)",700:"var(--c-r-700)" },
-  bg:"var(--c-bg)", bdr:"var(--c-bdr)"
-};
-
-// Fond translucide ~8% (remplace l'ancien suffixe alpha hex "15", incompatible avec var()).
-const alpha15 = (col) => `color-mix(in srgb, ${col} 8%, transparent)`;
-
-/* ══════════════════════ CLINICAL DATA ══════════════════════ */
-const SUBSTANCES = {
-  alcool: {
-    name:"Alcool", icon:"🍷", color:C.a[600],
-    critereHosp:"CIWA-Ar ≥ 8 ou PAWSS ≥ 4, comorbidité sévère ou échec ambulatoire",
-    sevrageJ1J4:{ title:"BZD symptom-triggered + Thiamine IV + Correction électrolytique", details:[
-      {label:"Diazépam (Valium)",desc:"10-20 mg PO toutes les 1-2h selon Cushman, max 100 mg/j. Si hépatopathie → Oxazépam (Séresta) 25-50 mg"},
-      {label:"Thiamine (Vitamine B1)",desc:"500 mg IV/j pendant 3-5 jours (prévention Gayet-Wernicke)"},
-      {label:"Hydratation",desc:"Sérum physiologique + correction K+, Mg²⁺, phosphore"},
-      {label:"Surveillance",desc:"Score Cushman ou CIWA-Ar toutes les 4-6h"}
-    ]},
-    decisionJ8:"Choisir naltrexone ou acamprosate ; envisager baclofène si hépatopathie avancée ou échec des antagonistes opioïdes",
-    traitements:[
-      {mol:"Naltrexone",marque:"Revia",poso:"50 mg/j",debut:"J5",ind:"Objectif abstinence, fonction hépatique normale",amm:"AMM",ci:"Hépatite aiguë, IH sévère, traitement opioïde en cours",np:"A"},
-      {mol:"Acamprosate",marque:"Aotal",poso:"666 mg ×3/j (>60kg)",debut:"J5",ind:"Objectif abstinence, modulation glutamatergique",amm:"AMM",ci:"IR sévère (ClCr <30)",np:"A"},
-      {mol:"Nalméfène",marque:"Selincro",poso:"18 mg à la demande, 1-2h avant exposition",debut:"Post-sevrage",ind:"Objectif réduction (pas abstinence)",amm:"AMM",ci:"Traitement opioïde en cours",np:"A"},
-      {mol:"Baclofène",marque:"Baclofène",poso:"15-20 mg/j → +10 mg/3-4j → 30-80 mg/j",debut:"J5-J8",ind:"Hépatopathie avancée, échec NTX/acamprosate",amm:"Hors AMM",ci:"Épilepsie non contrôlée, IR sévère",np:"B"},
-      {mol:"Topiramate",marque:"Epitomax",poso:"25-50 mg/j → 200-300 mg/j",debut:"J8+",ind:"Craving persistant, insomnie, anxiété résiduelle",amm:"Hors AMM",ci:"Lithiase rénale, glaucome angle fermé",np:"B"},
-      {mol:"Disulfirame",marque:"Espéral",poso:"500 mg/j → 250 mg/j",debut:"Après sevrage complet",ind:"Patient très motivé, supervision possible",amm:"AMM",ci:"Hépatopathie sévère, cardiopathie, neuropathie",np:"B"}
-    ],
-    redFlags:["CIWA-Ar ≥ 25","Delirium tremens","Convulsions","Hépatopathie décompensée"],
-    nonPharma:[
-      {type:"Acupuncture NADA",timing:"J1-J3 ++",ind:"Craving, anxiété, insomnie de sevrage"},
-      {type:"Hypnose",timing:"J4-J8",ind:"Automatismes, triggers, gestion émotionnelle"},
-      {type:"Thérapie VR",timing:"J7-J12",ind:"Cue-exposure (environnements festifs/domestiques)"},
-      {type:"tDCS",timing:"J5-J9",ind:"Si craving VAS ≥7/10 persistant malgré tt de fond + TCC"}
-    ]
-  },
-  opioides: {
-    name:"Opioïdes",icon:"💉",color:C.n[700],
-    critereHosp:"COWS ≥ 8 ; grossesse ou comorbidité grave",
-    sevrageJ1J4:{title:"Induction buprénorphine ou méthadone + contrôle symptômes autonomes",details:[
-      {label:"Buprénorphine (Subutex)",desc:"4-8 mg J1 (fractionnée). Attendre COWS ≥ 8 avant induction. ↑ jusqu'à 16 mg/j"},
-      {label:"Méthadone",desc:"10-30 mg J1 ; +10 mg/5j → 60-120 mg/j. Si déjà sous TSO ou refusant BHD"},
-      {label:"Clonidine",desc:"0,1-0,3 mg /6-8h si hyperactivité sympathique ou CI agonistes"},
-      {label:"Symptomatique",desc:"Lopéramide (diarrhées), ibuprofène (myalgies), métopimazine (nausées)"}
-    ]},
-    decisionJ8:"Ajuster la dose TSO ; évaluer éligibilité naltrexone si sevrage complet ≥ 7j",
-    traitements:[
-      {mol:"Buprénorphine",marque:"Subutex / génériques",poso:"2-16 mg/j SL",debut:"J1",ind:"TSO 1ère intention",amm:"AMM",ci:"IR sévère, association agonistes opioïdes purs",np:"A"},
-      {mol:"Méthadone",marque:"Méthadone AP-HP",poso:"60-120 mg/j",debut:"J1",ind:"Forte dépendance, échec BHD, déjà sous TSO",amm:"AMM",ci:"IR sévère (relative), allongement QT",np:"A"},
-      {mol:"Naltrexone",marque:"Revia",poso:"50 mg/j",debut:"Après ≥7j abstinence",ind:"Motivation abstinence totale",amm:"AMM",ci:"⚠️ Patient sous opioïdes (sevrage précipité !)",np:"B"}
-    ],
-    redFlags:["Sevrage précipité","Dépression respiratoire","COWS > 24","Association dépresseurs (BZD/OH)"],
-    nonPharma:[
-      {type:"Acupuncture NADA",timing:"J1-J5",ind:"Douleurs de sevrage, insomnie, syndrome neurovégétatif"},
-      {type:"Hypnose",timing:"J4-J10",ind:"Hypnoanalgésie, gestion du craving"},
-      {type:"Thérapie VR",timing:"J8-J12",ind:"Relaxation, prévention rechute"},
-      {type:"tDCS",timing:"J5-J9",ind:"Craving persistant ou échec psychothérapies"}
-    ]
-  },
-  stimulants: {
-    name:"Cocaïne / Crack",icon:"⚡",color:C.r[600],
-    critereHosp:"Intoxication aiguë, complication CV, psychose ou grossesse",
-    sevrageJ1J4:{title:"Sédation BZD + surveillance ECG + refroidissement + halopéridol si psychose",details:[
-      {label:"Diazépam",desc:"5-10 mg IV/PO si agitation, titrer jusqu'à 20 mg"},
-      {label:"Halopéridol",desc:"2-5 mg IM/IV si hallucinations / psychose"},
-      {label:"Monitorage",desc:"ECG systématique, surveillance cardiaque continue"},
-      {label:"Crack : complications respi",desc:"Auscultation, SpO2, radio thorax si dyspnée/hémoptysie"}
-    ]},
-    decisionJ8:"Contingency management + community reinforcement ; envisager topiramate ou disulfiram",
-    traitements:[
-      {mol:"Topiramate",marque:"Epitomax",poso:"25-50 mg/j → progressif",debut:"J5-J8",ind:"Craving persistant",amm:"Hors AMM",ci:"Lithiase rénale, glaucome",np:"C"},
-      {mol:"Disulfirame",marque:"Espéral",poso:"250 mg/j",debut:"Post-sevrage",ind:"Anti-craving cocaïne (inhib. DBH)",amm:"Hors AMM",ci:"IH sévère, cardiopathie",np:"C"},
-      {mol:"N-acétylcystéine",marque:"Mucomyst",poso:"1200-2400 mg/j",debut:"J1",ind:"Modulation glutamatergique",amm:"Hors AMM",ci:"Allergie (rare)",np:"C"},
-      {mol:"Bupropion",marque:"Zyban",poso:"150 mg bid",debut:"J5",ind:"Craving + sevrage tabagique",amm:"Hors AMM",ci:"Épilepsie, TCA",np:"C"}
-    ],
-    redFlags:["Psychose aiguë","Complications CV (SCA, AVC)","Hyperthermie","Grossesse"],
-    nonPharma:[
-      {type:"Thérapie VR",timing:"J5-J12",ind:"Cue-exposure + skills training (++ pertinent sans pharmaco spécifique)"},
-      {type:"Hypnose",timing:"J4-J10",ind:"Craving, impulsivité, automatismes"},
-      {type:"Acupuncture",timing:"J3-J8",ind:"Craving, anxiété, insomnie"},
-      {type:"tDCS",timing:"J5-J9",ind:"Craving persistant ou échec psychothérapeutique"}
-    ]
-  },
-  cannabis: {
-    name:"Cannabis",icon:"🌿",color:C.t[600],
-    critereHosp:"Usage quotidien lourd + comorbidité psy grave ou cannabinoïdes de synthèse",
-    sevrageJ1J4:{title:"Soutien psychologique + environnement calme + symptomatique",details:[
-      {label:"Hydroxyzine (Atarax)",desc:"25-50 mg au coucher si insomnie"},
-      {label:"Oxazépam (Séresta)",desc:"10-30 mg/j si anxiété marquée (5-7j max)"},
-      {label:"Cannabinoïdes synthétiques",desc:"BZD si agitation + antipsychotiques atypiques si hallucinations + surv. cardiaque/hépatique"}
-    ]},
-    decisionJ8:"Structurer programme psychothérapie ; envisager NAC ou gabapentine",
-    traitements:[
-      {mol:"N-acétylcystéine",marque:"Mucomyst",poso:"1200 mg bid",debut:"J5-J8",ind:"Craving persistant",amm:"Hors AMM",ci:"Allergie",np:"B"},
-      {mol:"Gabapentine",marque:"Neurontin",poso:"300 mg tid",debut:"J5-J8",ind:"Craving + insomnie + anxiété",amm:"Hors AMM",ci:"IR (ajuster poso)",np:"C"}
-    ],
-    redFlags:["Psychose aiguë","Hallucinations","Hyperemesis cannabinoïde","Cannabinoïdes de synthèse"],
-    nonPharma:[
-      {type:"Hypnose",timing:"J4-J10",ind:"Irritabilité, sommeil, gestion émotionnelle"},
-      {type:"Acupuncture",timing:"J2-J8",ind:"Insomnie, anxiété"},
-      {type:"Thérapie VR",timing:"J6-J12",ind:"Relaxation immersive, gestion stress"},
-      {type:"tDCS",timing:"J5-J9",ind:"Patients résistants aux psychothérapies"}
-    ]
-  },
-  bzd: {
-    name:"Benzodiazépines",icon:"💊",color:C.n[500],
-    critereHosp:"Consommation > 40 mg diazépam-eq/j ou usage prolongé > 3 mois",
-    sevrageJ1J4:{title:"Conversion BZD longue demi-vie + taper hyperbolique + surv. CIWA-B",details:[
-      {label:"Conversion au diazépam",desc:"Calculer dose équivalente. Ex: alprazolam 1 mg ≈ diazépam 10 mg"},
-      {label:"Dose < 50 mg DZP-eq, < 6 mois",desc:"Taper hyperbolique : -10% tous les 3-7 jours"},
-      {label:"Dose > 50 mg ou > 6 mois",desc:"Taper lent : -5%/semaine + carbamazépine ou gabapentine"},
-      {label:"Si hépatopathie",desc:"Préférer oxazépam ou lorazépam (métabolisme non hépatique)"}
-    ]},
-    decisionJ8:"Définir rythme de réduction et adjuvants (carbamazépine/gabapentine)",
-    traitements:[
-      {mol:"Carbamazépine",marque:"Tégrétol",poso:"200-600 mg/j",debut:"J1-J4",ind:"Adjuvant si dose élevée, prévention convulsions",amm:"Hors AMM",ci:"Bloc AV, porphyrie",np:"B"},
-      {mol:"Gabapentine",marque:"Neurontin",poso:"900-1800 mg/j",debut:"J1-J4",ind:"Insomnie, anxiété de sevrage",amm:"Hors AMM",ci:"IR sévère",np:"C"},
-      {mol:"Flumazénil",marque:"Anexate",poso:"Perfusion lente sous surveillance",debut:"J5+",ind:"Innovation : désensibilisation supervisée",amm:"Hors AMM",ci:"Épilepsie, dépendance BZD non stabilisée",np:"C"}
-    ],
-    redFlags:["Convulsions","Delirium","Polydépendance OH/opioïdes","Dose > 50 mg DZP-eq"],
-    nonPharma:[
-      {type:"Acupuncture",timing:"J1-J8",ind:"Anxiété de sevrage, insomnie (++ indiqué)"},
-      {type:"Hypnose",timing:"J4-J12",ind:"Gestion anxiété, autohypnose post-sortie (++ indiqué)"},
-      {type:"Thérapie VR",timing:"J5-J12",ind:"Relaxation immersive en complément du taper"},
-      {type:"tDCS/rTMS",timing:"J5+",ind:"Anxiété résiduelle ou insomnie"}
-    ]
-  },
-  nps: {
-    name:"NPS / Cathinones",icon:"🧪",color:C.a[700],
-    critereHosp:"Complications médicales, comorbidité psy, chemsex avec risque infectieux",
-    sevrageJ1J4:{title:"PEC syndromique (stimulant → protocole stimulants ; sédatif → sédatifs)",details:[
-      {label:"Profil stimulant (3-MMC, cathinones)",desc:"BZD sédatives + ECG + surveillance + refroidissement si hyperthermie"},
-      {label:"Chemsex / slam",desc:"Dépistage VIH, VHC, VHB systématique. TPE si rapport à risque < 48h"},
-      {label:"Bilan infectieux",desc:"Liaison hépatologie si sérologies +. Bilan IST complet"},
-      {label:"Évaluation psy",desc:"Thymie à distance (J7+) : épisode dépressif post-stimulants fréquent"}
-    ]},
-    decisionJ8:"Programme psychothérapie intensive + réinsertion ; topiramate/disulfiram si craving",
-    traitements:[
-      {mol:"Topiramate",marque:"Epitomax",poso:"25-300 mg/j progressif",debut:"J8+",ind:"Craving persistant",amm:"Hors AMM",ci:"Lithiase rénale",np:"C"},
-      {mol:"N-acétylcystéine",marque:"Mucomyst",poso:"1200 mg bid",debut:"J1",ind:"Modulation glutamatergique",amm:"Hors AMM",ci:"Allergie",np:"C"}
-    ],
-    redFlags:["Psychose aiguë","Hyperthermie sévère","Complication CV","Sérologies VIH/VHC+","Risque suicidaire (post-crash)"],
-    nonPharma:[
-      {type:"Thérapie VR",timing:"J5-J12",ind:"Scénarios chemsex/festifs, compétences de refus"},
-      {type:"Hypnose",timing:"J5-J10",ind:"Gestion impulsivité, triggers"},
-      {type:"Acupuncture",timing:"J2-J8",ind:"Anxiété, insomnie post-crash"},
-      {type:"tDCS",timing:"J5-J9",ind:"Craving persistant"}
-    ]
-  },
-  ketamine: {
-    name:"Kétamine",icon:"🔮",color:C.t[800],
-    critereHosp:"Complications somatiques (cystite, hépatotoxicité), usage compulsif quotidien",
-    sevrageJ1J4:{title:"Approche symptomatique — pas de protocole standardisé",details:[
-      {label:"Symptomatique",desc:"BZD si anxiété, antalgiques, antiémétiques"},
-      {label:"Bilan somatique",desc:"ECBU + écho vésicale (cystite kétaminique), bilan hépatique/rénal"},
-      {label:"Avis urologique",desc:"Systématique si plaintes urinaires (pollakiurie, hématurie)"},
-      {label:"Paradoxe thérapeutique",desc:"Kétamine/eskétamine = traitement (dépression résistante) ≠ substance addictive"}
-    ]},
-    decisionJ8:"Évaluation psy complète, PEC comorbidités, orientation psychothérapique",
-    traitements:[
-      {mol:"N-acétylcystéine",marque:"Mucomyst",poso:"1200 mg bid",debut:"J1",ind:"Protection hépatique + anti-craving",amm:"Hors AMM",ci:"Allergie",np:"D"}
-    ],
-    redFlags:["Cystite kétaminique sévère","Hépatotoxicité","État dissociatif prolongé","Complications rénales"],
-    nonPharma:[
-      {type:"Hypnose",timing:"J4-J10",ind:"Craving, états dissociatifs"},
-      {type:"Acupuncture",timing:"J2-J8",ind:"Douleurs pelviennes, anxiété"},
-      {type:"Thérapie VR",timing:"J6-J12",ind:"Relaxation, prévention rechute"},
-      {type:"tDCS",timing:"Au cas par cas",ind:"Données très limitées"}
-    ]
-  }
-};
-
-const SCORES = {
-  cushman:{name:"Score de Cushman",sub:"Sevrage alcoolique",
-    items:[
-      {n:"Fréquence cardiaque",o:["< 80","80-100","101-120","> 120"],s:[0,1,2,3]},
-      {n:"PA systolique",o:["< 135","135-160","161-200","> 200"],s:[0,1,2,3]},
-      {n:"Fréquence respiratoire",o:["< 16","16-25","26-35","> 35"],s:[0,1,2,3]},
-      {n:"Tremblements",o:["Absents","Mains en extension","Membres sup.","Généralisés"],s:[0,1,2,3]},
-      {n:"Sueurs",o:["Absentes","Paumes","Paumes + front","Généralisées"],s:[0,1,2,3]},
-      {n:"Agitation",o:["Absente","Discrète","Généralisée","Incoercible"],s:[0,1,2,3]},
-      {n:"Troubles sensoriels",o:["Absents","Gêne lumière/bruit","Hallucinations critiquées","Hallucinations non critiquées"],s:[0,1,2,3]}
-    ],
-    interp:(s)=>s<=3?{l:"Léger",c:C.t[500],a:"Surveillance simple, pas de BZD systématique"}:s<=7?{l:"Modéré",c:C.a[500],a:"Diazépam 10 mg PO, réévaluer à 1h. Thiamine IV 500 mg/j"}:s<=12?{l:"Sévère",c:C.a[700],a:"Diazépam 10-20 mg PO/IV toutes les 1-2h. Monitoring continu. Lit monitoré"}:{l:"Très sévère",c:C.r[600],a:"⚠️ Risque DT/convulsions. Diazépam IV titré. Phénobarbital si échec. Transfert réa"}
-  },
-  cows:{name:"Score COWS",sub:"Sevrage opioïdes",
-    items:[
-      {n:"FC au repos",o:["≤ 80","81-100","101-120","> 120"],s:[0,1,2,4]},
-      {n:"Sueurs",o:["Absentes","Légères","Front perlé","Ruisselantes"],s:[0,1,2,3]},
-      {n:"Agitation",o:["Aucune","Remuant","Se lève souvent","Marche permanent"],s:[0,1,3,5]},
-      {n:"Mydriase",o:["Normale","Possible","Modérée","Maximale"],s:[0,1,2,5]},
-      {n:"Douleurs ostéo-articulaires",o:["Absentes","Légères","Frictions","Ne tient pas en place"],s:[0,1,2,4]},
-      {n:"Rhinorrhée / larmoiement",o:["Absent","Nez bouché","Nez coule","Ruissellement"],s:[0,1,2,4]},
-      {n:"Troubles digestifs",o:["Absents","Crampes","Nausées/vomiss.","Diarrhées"],s:[0,1,2,3]},
-      {n:"Tremblements",o:["Absents","Légers mains","Bras étendus","Généralisés"],s:[0,1,2,4]},
-      {n:"Bâillements",o:["Absents","1-2","3-4","Multiples"],s:[0,1,2,4]},
-      {n:"Anxiété",o:["Aucune","Légère","Marquée","Sévère"],s:[0,1,2,4]},
-      {n:"Chair de poule",o:["Peau lisse","Palpable","Visible","Majeure"],s:[0,3,5,5]}
-    ],
-    interp:(s)=>s<=4?{l:"Minimal",c:C.t[500],a:"Pas de sevrage significatif. Réévaluer à 1-2h"}:s<=12?{l:"Léger",c:C.a[400],a:"Sevrage léger. Induction buprénorphine possible si ≥ 8"}:s<=24?{l:"Modéré",c:C.a[600],a:"Induction buprénorphine 4-8 mg + symptomatique"}:s<=36?{l:"Sévère",c:C.r[500],a:"⚠️ BHD 8 mg + symptomatique intensif. Surveillance rapprochée"}:{l:"Très sévère",c:C.r[700],a:"⚠️ COWS > 36 : stabilité hémodynamique. BHD 8-16 mg. Lit monitoré"}
-  },
-  audit:{name:"AUDIT",sub:"Alcool (10 items)",
-    items:[
-      {n:"Fréquence de consommation",o:["Jamais","≤ 1×/mois","2-4×/mois","2-3×/sem","≥ 4×/sem"],s:[0,1,2,3,4]},
-      {n:"Verres/jour de consommation",o:["1-2","3-4","5-6","7-9","≥ 10"],s:[0,1,2,3,4]},
-      {n:"≥ 6 verres en 1 occasion",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Incapacité de s'arrêter",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Activités manquées",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Besoin d'OH le matin",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Culpabilité",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Trous de mémoire",o:["Jamais","< 1×/mois","1×/mois","1×/sem","Quotidien"],s:[0,1,2,3,4]},
-      {n:"Blessure liée OH",o:["Non","Oui, pas 12 derniers mois","Oui, 12 derniers mois"],s:[0,2,4]},
-      {n:"Entourage préoccupé",o:["Non","Oui, pas 12 derniers mois","Oui, 12 derniers mois"],s:[0,2,4]}
-    ],
-    interp:(s)=>s<=7?{l:"Usage simple",c:C.t[500],a:"Consommation faible risque. Conseil bref"}:s<=15?{l:"Usage à risque",c:C.a[500],a:"Usage nocif probable. Intervention brève. Rééval 3 mois"}:s<=19?{l:"Usage nocif",c:C.a[700],a:"Consultation spécialisée recommandée (CSAPA/addictologue)"}:{l:"Dépendance probable",c:C.r[600],a:"Orientation PEC spécialisée. Évaluer sevrage"}
-  },
-  phq9:{name:"PHQ-9",sub:"Dépression",
-    items:[
-      {n:"Peu d'intérêt / plaisir",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Triste, déprimé",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Difficultés de sommeil",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Fatigue",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Appétit modifié",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Mauvaise opinion de soi",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Difficultés concentration",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Ralentissement / agitation",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Idées suicidaires",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]}
-    ],
-    interp:(s)=>s<=4?{l:"Minimal",c:C.t[500],a:"Pas de dépression significative"}:s<=9?{l:"Léger",c:C.a[400],a:"Dépression légère. Psychothérapie de soutien"}:s<=14?{l:"Modéré",c:C.a[600],a:"Envisager antidépresseur (sertraline 50 mg ou vortioxétine 10 mg)"}:s<=19?{l:"Mod. sévère",c:C.a[700],a:"AD recommandé + psychothérapie"}:{l:"Sévère",c:C.r[600],a:"⚠️ AD + psychothérapie. Évaluer risque suicidaire (item 9)"}
-  },
-  gad7:{name:"GAD-7",sub:"Anxiété",
-    items:[
-      {n:"Nervosité, anxiété",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Incapacité contrôler inquiétude",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Inquiétude excessive",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Difficulté à se détendre",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Agitation",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Irritabilité",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]},
-      {n:"Peur catastrophe",o:["Jamais","Plusieurs j","½ des j","Quasi quotidien"],s:[0,1,2,3]}
-    ],
-    interp:(s)=>s<=4?{l:"Minimal",c:C.t[500],a:"Anxiété non significative"}:s<=9?{l:"Léger",c:C.a[400],a:"Psychothérapie, hygiène de vie"}:s<=14?{l:"Modéré",c:C.a[600],a:"Psychothérapie + envisager tt (sertraline, venlafaxine)"}:{l:"Sévère",c:C.r[600],a:"Tt pharmacologique recommandé + TCC"}
-  }
-};
-
-const INTERACTIONS = [
-  {d1:"Méthadone",d2:"Benzodiazépines",sev:"grave",desc:"Risque dépression respiratoire. Si inévitable : doses min, surv. SpO2, fractionnement"},
-  {d1:"Méthadone",d2:"Sertraline",sev:"mod",desc:"ISRS peut ↑ taux méthadone (CYP2D6). Surv. ECG (QT additif)"},
-  {d1:"Méthadone",d2:"Venlafaxine",sev:"mod",desc:"Risque QT additif. ECG de contrôle"},
-  {d1:"Méthadone",d2:"Cyamémazine",sev:"mod",desc:"QT additif. ECG systématique. Doses faibles"},
-  {d1:"Méthadone",d2:"Chlorpromazine",sev:"mod",desc:"QT additif. ECG systématique"},
-  {d1:"Buprénorphine",d2:"Benzodiazépines",sev:"grave",desc:"Risque dépression respiratoire (moindre que MTD). Éviter, sinon doses min"},
-  {d1:"Baclofène",d2:"Alcool résiduel",sev:"grave",desc:"Risque sédation majeure, coma. Attendre sevrage stabilisé"},
-  {d1:"Baclofène",d2:"Benzodiazépines",sev:"mod",desc:"Sommation effets sédatifs et myorelaxants"},
-  {d1:"Naltrexone",d2:"Opioïdes",sev:"grave",desc:"⚠️ CI ABSOLUE. Sevrage précipité. Attendre ≥ 7j abstinence"},
-  {d1:"Nalméfène",d2:"Opioïdes",sev:"grave",desc:"⚠️ CI. Même mécanisme (antagoniste opioïde)"},
-  {d1:"Disulfirame",d2:"Alcool",sev:"grave",desc:"Effet antabuse : flush, nausées, tachycardie. Effet recherché mais dangereux si non contrôlé"},
-  {d1:"Disulfirame",d2:"Méthadone",sev:"mod",desc:"Disulfirame peut ↑ taux MTD (inhib. CYP). Surv. clinique"},
-  {d1:"Méthylphénidate",d2:"IMAO",sev:"grave",desc:"⚠️ CI ABSOLUE. Crise hypertensive. Washout 14j"},
-  {d1:"Méthylphénidate",d2:"Cocaïne",sev:"grave",desc:"Effets sympathomimétiques additifs. Risque CV majeur"},
-  {d1:"Topiramate",d2:"Méthadone",sev:"mod",desc:"Topiramate peut ↓ taux MTD (induction CYP3A4). Ajuster poso"},
-  {d1:"Sertraline",d2:"Tramadol",sev:"grave",desc:"Risque syndrome sérotoninergique. Éviter"},
-  {d1:"Vortioxétine",d2:"Tramadol",sev:"mod",desc:"Risque sérotoninergique. Éviter ou surv. étroite"},
-  {d1:"Méthadone",d2:"Méthylphénidate",sev:"mod",desc:"Pas d'interaction PK directe mais surv. CV (FC, TA, ECG)"}
-];
-
-const BZD_EQ = [
-  {nom:"Diazépam (Valium)",eq:10,t:"20-100h"},
-  {nom:"Oxazépam (Séresta)",eq:30,t:"4-15h"},
-  {nom:"Alprazolam (Xanax)",eq:0.5,t:"6-12h"},
-  {nom:"Lorazépam (Témesta)",eq:1,t:"10-20h"},
-  {nom:"Bromazépam (Lexomil)",eq:6,t:"20h"},
-  {nom:"Clonazépam (Rivotril)",eq:0.25,t:"18-50h"},
-  {nom:"Clorazépate (Tranxène)",eq:15,t:"30-150h"},
-  {nom:"Prazépam (Lysanxia)",eq:10,t:"30-150h"},
-  {nom:"Zopiclone (Imovane)",eq:7.5,t:"5h"},
-  {nom:"Zolpidem (Stilnox)",eq:10,t:"2-3h"}
-];
-
-/* Équivalences antipsychotiques — référence 100 mg chlorpromazine (CPZ-eq).
-   Sources : Woods 2003, Gardner 2010 (DDD), Atkins 1997, Leucht 2016.
-   cls = classe thérapeutique (G1 = 1ère génération / G2 = 2e génération).
-   eq = dose en mg équivalant à 100 mg CPZ. */
-const CPZ_EQ = [
-  {nom:"Chlorpromazine (Largactil)",cls:"G1",eq:100},
-  {nom:"Halopéridol (Haldol)",cls:"G1",eq:2},
-  {nom:"Lévomépromazine (Nozinan)",cls:"G1",eq:100},
-  {nom:"Cyamémazine (Tercian)",cls:"G1",eq:100},
-  {nom:"Loxapine (Loxapac)",cls:"G1",eq:10},
-  {nom:"Zuclopenthixol (Clopixol)",cls:"G1",eq:20},
-  {nom:"Flupentixol (Fluanxol)",cls:"G1",eq:2},
-  {nom:"Rispéridone (Risperdal)",cls:"G2",eq:2},
-  {nom:"Palipéridone (Xeplion)",cls:"G2",eq:1.5},
-  {nom:"Olanzapine (Zyprexa)",cls:"G2",eq:5},
-  {nom:"Quétiapine (Xeroquel)",cls:"G2",eq:150},
-  {nom:"Aripiprazole (Abilify)",cls:"G2",eq:7.5},
-  {nom:"Clozapine (Leponex)",cls:"G2",eq:50},
-  {nom:"Amisulpride (Solian)",cls:"G2",eq:100}
-];
-
-const ELSA = [
-  {title:"Sevrage OH aux urgences",motif:"Patient en sevrage alcoolique aux urgences",conduite:["Évaluer : Cushman ou CIWA-Ar","Cushman < 4 : surveillance, hydratation, thiamine PO","Cushman 4-7 : Diazépam 10 mg PO, rééval 1h, thiamine IV","Cushman ≥ 8 : Diazépam 10-20 mg IV, lit monitoré, thiamine IV 500 mg","DT ou convulsions : protocole urgence, avis réa","Systématique : glycémie, iono, Mg²⁺, BH, NFS","Orientation ELSA si hospit > 24h"]},
-  {title:"Patient sous TSO en chirurgie",motif:"Maintien TSO en péri-opératoire",conduite:["NE JAMAIS ARRÊTER LE TSO","Maintenir même posologie pendant hospitalisation","Si BHD : arrêt 8-12h avant chirurgie si morphiniques prévus","Si MTD : maintenir, fractionner, ajuster antalgiques (doses + élevées)","Associer antalgiques non opioïdes systématiquement","Contacter prescripteur TSO","Avis ELSA systématique"]},
-  {title:"Consommation découverte",motif:"Usage repéré en hospitalisation pour autre motif",conduite:["Repérage : AUDIT-C (OH), CAST (cannabis), DAST-10 (drogues)","Si + : intervention brève motivationnelle (5-10 min)","Évaluer substance, quantité, fréquence, ancienneté","Évaluer risque de sevrage si arrêt brutal","Proposer lien ELSA","Si refus : trace ORBIS + coordonnées CSAPA","Remise dépliant ELSA"]},
-  {title:"Gestion douleur + addiction",motif:"Patient douloureux avec ATCD/TUS actif",conduite:["La douleur DOIT être traitée y compris chez patients addicts","Privilégier non opioïdes (paracétamol, AINS, néfopam, ALR)","Si opioïdes nécessaires : doses titrées, fractionnées, durée min","Si sous TSO : cf. fiche TSO en chirurgie","Éviter tramadol/codéine si patient sous BHD","Évaluer craving et risque rechute","Avis ELSA pour co-gestion"]},
-  {title:"Liaison hépatologie",motif:"Patient hépato avec TUS",conduite:["Stéatopathie / hépatite OH : objectif arrêt, éval. addictologique","VHC chez UDIV : dépistage, AAD, RdRD","Pré-greffe : abstinence documentée (6 mois, discutée)","Pharmaco : acamprosate ou baclofène (éviter NTX si IH, éviter disulfiram)","Discussion conjointe hépato-addicto","Lien HAS 2024 : parcours hépatite C"]}
-];
+import { useState, useEffect } from 'react'
+import { I } from './icons.jsx'
+import { C, alpha15 } from './theme.js'
+import { SUBSTANCES } from './data/substances.js'
+import { SCORES } from './data/scores.js'
+import { INTERACTIONS } from './data/interactions.js'
+import { BZD_EQ, CPZ_EQ } from './data/equivalences.js'
+import { ELSA } from './data/elsa.js'
+import { FICHES_PATIENT_CATS, FICHES_SUBSTANCES_CATS, FICHES_EXPERT_CATS } from './data/fiches.js'
+import { RESSOURCE_TAGS } from './data/ressources.js'
+import { EEG_FICHES } from './data/eeg.js'
 
 /* ══════════════════════ COMPONENTS ══════════════════════ */
 
@@ -492,43 +150,6 @@ function CPZCalc({onBack}) {
   </div>;
 }
 
-/* ─── TRAITEMENTS — Fiches Patient (HTML) + Fiches Expert (PDF) ─── */
-const FICHES_PATIENT_CATS = [
-  {cat:"Sevrage / Maintien",fiches:[{s:"aotal",n:"Acamprosate (Aotal)"},{s:"baclofene",n:"Baclofène"},{s:"nalmefene",n:"Nalméfène (Selincro)"},{s:"naltrexone",n:"Naltrexone (Revia)"},{s:"topiramate",n:"Topiramate (Epitomax)"},{s:"nac",n:"N-Acétylcystéine (NAC)"}]},
-  {cat:"TSO",fiches:[{s:"buprenorphine",n:"Buprénorphine (Subutex)"},{s:"methadone",n:"Méthadone"},{s:"naloxone",n:"Naloxone (kit d'urgence)"}]},
-  {cat:"Anxiolytiques",fiches:[{s:"alprazolam",n:"Alprazolam (Xanax)"},{s:"bromazepam",n:"Bromazépam (Lexomil)"},{s:"valium",n:"Diazépam (Valium)"},{s:"seresta",n:"Oxazépam (Séresta)"},{s:"prazepam",n:"Prazépam (Lysanxia)"},{s:"propranolol",n:"Propranolol (Avlocardyl)"}]},
-  {cat:"Hypnotiques / Sédatifs",fiches:[{s:"agomelatine",n:"Agomélatine (Valdoxan)"},{s:"theralene",n:"Alimémazine (Théralène)"},{s:"tercian",n:"Cyamémazine (Tercian)"},{s:"quviviq",n:"Daridorexant (Quviviq)"},{s:"atarax",n:"Hydroxyzine (Atarax)"},{s:"zopiclone",n:"Zopiclone (Imovane)"}]},
-  {cat:"Antidépresseurs",fiches:[{s:"sertraline",n:"Sertraline (Zoloft)"},{s:"venlafaxine",n:"Venlafaxine (Effexor)"},{s:"vortioxetine",n:"Vortioxetine (Brintellix)"}]},
-  {cat:"Antipsychotiques",fiches:[{s:"aripiprazole",n:"Aripiprazole (Abilify)"},{s:"chlorpromazine",n:"Chlorpromazine (Largactil)"},{s:"quetiapine",n:"Quétiapine (Xeroquel)"}]},
-  {cat:"Thymorégulateurs",fiches:[{s:"lamotrigine",n:"Lamotrigine (Lamictal)"},{s:"lithium",n:"Lithium (Téralithe)"}]},
-  {cat:"Stimulants",fiches:[{s:"methylphenidate",n:"Méthylphénidate (Ritaline)"}]}
-];
-
-// Fiches substances poussées au patient — HTML servies depuis /fiches-substances/fiche_<slug>_patient.html
-const FICHES_SUBSTANCES_CATS = [
-  {cat:"Dépresseurs du SNC",fiches:[{s:"alcool",n:"Alcool"},{s:"ghb",n:"GHB / GBL"}]},
-  {cat:"Stimulants",fiches:[{s:"3mmc",n:"3-MMC / Cathinones"},{s:"cocaine",n:"Cocaïne"},{s:"crack",n:"Crack"},{s:"mdma",n:"MDMA / Ecstasy"},{s:"methamphetamine",n:"Méthamphétamine"}]},
-  {cat:"Opioïdes",fiches:[{s:"heroine",n:"Héroïne"},{s:"opioides_prescription",n:"Opioïdes de prescription"}]},
-  {cat:"Psychodysleptiques",fiches:[{s:"cannabis",n:"Cannabis"},{s:"ketamine",n:"Kétamine"},{s:"lsd",n:"LSD"},{s:"psilocybine",n:"Psilocybine"}]},
-  {cat:"Mésusage médicamenteux",fiches:[{s:"bzd_mesusage",n:"Benzodiazépines (mésusage)"},{s:"protoxyde",n:"Protoxyde d'azote (N₂O)"}]},
-  {cat:"Tabac",fiches:[{s:"tabac",n:"Tabac / Nicotine"}]}
-];
-
-// Les PDFs expert sont servis depuis /fiches-traitements/fiches_expert/fiche_<slug>.pdf
-const FICHES_EXPERT_CATS = [
-  {cat:"Neuroleptiques classiques (1ʳᵉ génération)", fiches:[
-    {s:"chlorpromazine", n:"Chlorpromazine (Largactil)"},
-    {s:"haloperidol",    n:"Halopéridol (Haldol)"}
-  ]},
-  {cat:"Antipsychotiques atypiques (2ᵉ génération)", fiches:[
-    {s:"amisulpride",   n:"Amisulpride (Solian)"},
-    {s:"aripiprazole",  n:"Aripiprazole (Abilify)"},
-    {s:"clozapine",     n:"Clozapine (Leponex)"},
-    {s:"olanzapine",    n:"Olanzapine (Zyprexa)"},
-    {s:"quetiapine",    n:"Quétiapine (Xeroquel)"},
-    {s:"risperidone",   n:"Rispéridone (Risperdal)"}
-  ]}
-];
 
 function TraitementsView({onBack, onPickPatient}) {
   // Tous les accordions repliés par défaut (Fiches Patient / Substances / Expert)
@@ -537,11 +158,13 @@ function TraitementsView({onBack, onPickPatient}) {
   const [openCats, setOpenCats] = useState({});
   const toggleCat = (cat) => setOpenCats(prev => ({...prev, [cat]: !prev[cat]}));
 
-  const renderPatientSection = () =>
-    FICHES_PATIENT_CATS.map(group => {
-      const isOpen = !!openCats[group.cat];
+  // Groupe repliable par classe — commun aux 3 sections (patient / substances / expert).
+  // prefix distingue les clés d'ouverture entre sections ; renderFiche dessine une entrée.
+  const renderCatGroups = (cats, prefix, renderFiche) =>
+    cats.map(group => {
+      const isOpen = !!openCats[prefix+group.cat];
       return <div key={group.cat} style={{marginBottom:6,borderRadius:8,border:`1px solid ${C.bdr}`,overflow:"hidden"}}>
-        <button onClick={()=>toggleCat(group.cat)}
+        <button onClick={()=>toggleCat(prefix+group.cat)}
           style={{width:"100%",padding:"10px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",background:C.bg,border:"none",cursor:"pointer"}}>
           <span style={{fontSize:11,fontWeight:800,color:C.n[600],letterSpacing:"0.5px",textTransform:"uppercase"}}>
             {group.cat} <span style={{color:C.n[400],fontWeight:600,letterSpacing:0,textTransform:"none"}}>({group.fiches.length})</span>
@@ -549,64 +172,35 @@ function TraitementsView({onBack, onPickPatient}) {
           {isOpen ? I.chevD(C.n[400]) : I.chevR(C.n[400])}
         </button>
         {isOpen && <div style={{padding:"8px 10px 4px",borderTop:`1px solid ${C.bdr}`,background:"#fff"}}>
-          {group.fiches.map(f => <div key={f.s} className="card card-tap" style={{padding:11,marginBottom:5,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>onPickPatient(f)}>
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <span style={{fontSize:18}}>💊</span>
-              <span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{f.n}</span>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>)}
+          {group.fiches.map(renderFiche)}
         </div>}
       </div>;
     });
 
-  const renderExpertSection = () =>
-    FICHES_EXPERT_CATS.map(group => {
-      const isOpen = !!openCats["expert_"+group.cat];
-      return <div key={group.cat} style={{marginBottom:6,borderRadius:8,border:`1px solid ${C.bdr}`,overflow:"hidden"}}>
-        <button onClick={()=>toggleCat("expert_"+group.cat)}
-          style={{width:"100%",padding:"10px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",background:C.bg,border:"none",cursor:"pointer"}}>
-          <span style={{fontSize:11,fontWeight:800,color:C.n[600],letterSpacing:"0.5px",textTransform:"uppercase"}}>
-            {group.cat} <span style={{color:C.n[400],fontWeight:600,letterSpacing:0,textTransform:"none"}}>({group.fiches.length})</span>
-          </span>
-          {isOpen ? I.chevD(C.n[400]) : I.chevR(C.n[400])}
-        </button>
-        {isOpen && <div style={{padding:"8px 10px 4px",borderTop:`1px solid ${C.bdr}`,background:"#fff"}}>
-          {group.fiches.map(f => <a key={f.s} href={"/fiches-traitements/fiches_expert/fiche_"+f.s+".pdf"} target="_blank" rel="noopener noreferrer"
-            className="card card-tap"
-            style={{padding:11,marginBottom:5,display:"flex",alignItems:"center",justifyContent:"space-between",textDecoration:"none"}}>
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <span style={{fontSize:18}}>📄</span>
-              <span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{f.n}</span>
-            </div>
-            <span style={{fontSize:9,fontWeight:800,color:C.n[400],letterSpacing:"0.5px"}}>PDF ↗</span>
-          </a>)}
-        </div>}
-      </div>;
-    });
+  const renderHtmlFiche = (emoji, onPick) => f => <div key={f.s} className="card card-tap" style={{padding:11,marginBottom:5,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>onPick(f)}>
+    <div style={{display:"flex",alignItems:"center",gap:10}}>
+      <span style={{fontSize:18}}>{emoji}</span>
+      <span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{f.n}</span>
+    </div>
+    {I.chevR(C.n[300])}
+  </div>;
+
+  const renderPatientSection = () =>
+    renderCatGroups(FICHES_PATIENT_CATS, "", renderHtmlFiche("💊", f => onPickPatient(f)));
 
   const renderSubstancesSection = () =>
-    FICHES_SUBSTANCES_CATS.map(group => {
-      const isOpen = !!openCats["subst_"+group.cat];
-      return <div key={group.cat} style={{marginBottom:6,borderRadius:8,border:`1px solid ${C.bdr}`,overflow:"hidden"}}>
-        <button onClick={()=>toggleCat("subst_"+group.cat)}
-          style={{width:"100%",padding:"10px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",background:C.bg,border:"none",cursor:"pointer"}}>
-          <span style={{fontSize:11,fontWeight:800,color:C.n[600],letterSpacing:"0.5px",textTransform:"uppercase"}}>
-            {group.cat} <span style={{color:C.n[400],fontWeight:600,letterSpacing:0,textTransform:"none"}}>({group.fiches.length})</span>
-          </span>
-          {isOpen ? I.chevD(C.n[400]) : I.chevR(C.n[400])}
-        </button>
-        {isOpen && <div style={{padding:"8px 10px 4px",borderTop:`1px solid ${C.bdr}`,background:"#fff"}}>
-          {group.fiches.map(f => <div key={f.s} className="card card-tap" style={{padding:11,marginBottom:5,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>onPickPatient({...f, kind:"substance"})}>
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <span style={{fontSize:18}}>📖</span>
-              <span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{f.n}</span>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>)}
-        </div>}
-      </div>;
-    });
+    renderCatGroups(FICHES_SUBSTANCES_CATS, "subst_", renderHtmlFiche("📖", f => onPickPatient({...f, kind:"substance"})));
+
+  const renderExpertSection = () =>
+    renderCatGroups(FICHES_EXPERT_CATS, "expert_", f => <a key={f.s} href={"/fiches-traitements/fiches_expert/fiche_"+f.s+".pdf"} target="_blank" rel="noopener noreferrer"
+      className="card card-tap"
+      style={{padding:11,marginBottom:5,display:"flex",alignItems:"center",justifyContent:"space-between",textDecoration:"none"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <span style={{fontSize:18}}>📄</span>
+        <span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{f.n}</span>
+      </div>
+      <span style={{fontSize:9,fontWeight:800,color:C.n[400],letterSpacing:"0.5px"}}>PDF ↗</span>
+    </a>);
 
   const ACC = [
     {key:"patient", icon:"💊", title:"Fiches Traitements Patient", sub:"Fiches d'information à remettre au patient (HTML)"},
@@ -639,16 +233,22 @@ function TraitementsView({onBack, onPickPatient}) {
 }
 
 /* ─── SUBSTANCE DETAIL ─── */
-function SubDetail({sKey, onBack}) {
-  const s = SUBSTANCES[sKey];
-  const [open, setOpen] = useState("sevrage");
-  const Sec = ({id,title,icon,children}) => <div className="card" style={{marginBottom:10,overflow:"hidden"}}>
+// Section repliable de SubDetail — définie hors du composant pour ne pas être
+// recréée (et remontée) à chaque rendu.
+function Sec({id,title,icon,open,setOpen,children}) {
+  return <div className="card" style={{marginBottom:10,overflow:"hidden"}}>
     <button className="section-btn" onClick={()=>setOpen(open===id?null:id)} style={{background:open===id?C.n[50]:C.bg}}>
       <div style={{display:"flex",alignItems:"center",gap:8}}>{icon}<span style={{fontSize:13,fontWeight:700,color:C.n[800]}}>{title}</span></div>
       {open===id?I.chevD(C.n[400]):I.chevR(C.n[400])}
     </button>
     {open===id && <div style={{padding:12,borderTop:`1px solid ${C.bdr}`}}>{children}</div>}
   </div>;
+}
+
+function SubDetail({sKey, onBack}) {
+  const s = SUBSTANCES[sKey];
+  const [open, setOpen] = useState("sevrage");
+  const sec = {open, setOpen};
 
   return <div className="fade-in">
     <BackBtn onClick={onBack}/>
@@ -660,7 +260,7 @@ function SubDetail({sKey, onBack}) {
       </div>
     </div>
 
-    <Sec id="sevrage" title="Sevrage J1-J4" icon={I.thermo(s.color)}>
+    <Sec {...sec} id="sevrage" title="Sevrage J1-J4" icon={I.thermo(s.color)}>
       <div style={{fontSize:13,fontWeight:700,color:C.n[700],marginBottom:8}}>{s.sevrageJ1J4.title}</div>
       {s.sevrageJ1J4.details.map((d,i)=><div key={i} style={{padding:8,borderRadius:8,background:C.n[50],marginBottom:6}}>
         <div style={{fontSize:11,fontWeight:800,color:s.color}}>{d.label}</div>
@@ -668,11 +268,11 @@ function SubDetail({sKey, onBack}) {
       </div>)}
     </Sec>
 
-    <Sec id="decision" title="Décision J8 (Staff)" icon={I.star(s.color)}>
+    <Sec {...sec} id="decision" title="Décision J8 (Staff)" icon={I.star(s.color)}>
       <div style={{padding:10,borderRadius:8,background:C.a[50],border:`1px solid ${C.a[200]}`,fontSize:13,color:C.n[800]}}>{s.decisionJ8}</div>
     </Sec>
 
-    <Sec id="tt" title="Traitements de fond" icon={I.pill(s.color)}>
+    <Sec {...sec} id="tt" title="Traitements de fond" icon={I.pill(s.color)}>
       {s.traitements.map((t,i)=><div key={i} style={{padding:10,borderRadius:10,border:`1px solid ${C.bdr}`,marginBottom:8}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:4}}>
           <div><span style={{fontSize:13,fontWeight:800,color:C.n[900]}}>{t.mol}</span><span style={{fontSize:11,color:C.n[400],marginLeft:6}}>({t.marque})</span></div>
@@ -688,7 +288,7 @@ function SubDetail({sKey, onBack}) {
       </div>)}
     </Sec>
 
-    <Sec id="np" title="Approches non pharmaco" icon={I.heart(s.color)}>
+    <Sec {...sec} id="np" title="Approches non pharmaco" icon={I.heart(s.color)}>
       {s.nonPharma.map((np,i)=><div key={i} style={{padding:8,borderRadius:8,background:np.type.includes("tDCS")?C.a[50]:C.t[50],marginBottom:6}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:3}}>
           <span style={{fontSize:11,fontWeight:800,color:np.type.includes("tDCS")?C.a[700]:C.t[700]}}>{np.type.includes("tDCS")?"⚡ ":""}{np.type}</span>
@@ -698,7 +298,7 @@ function SubDetail({sKey, onBack}) {
       </div>)}
     </Sec>
 
-    <Sec id="rf" title="Red flags" icon={I.alert(C.r[500])}>
+    <Sec {...sec} id="rf" title="Red flags" icon={I.alert(C.r[500])}>
       {s.redFlags.map((rf,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:8,borderRadius:8,background:C.r[100],marginBottom:4}}>
         {I.alertCircle(C.r[600])}
         <span style={{fontSize:12,fontWeight:600,color:C.r[700]}}>{rf}</span>
@@ -708,8 +308,11 @@ function SubDetail({sKey, onBack}) {
 }
 
 /* ─── INTERACTIONS ─── */
+// Liste des molécules : statique, calculée une fois au chargement du module.
+const ALL_DRUGS = [...new Set(INTERACTIONS.flatMap(i=>[i.d1,i.d2]))].sort();
+
 function InterCheck({onBack}) {
-  const allD = [...new Set(INTERACTIONS.flatMap(i=>[i.d1,i.d2]))].sort();
+  const allD = ALL_DRUGS;
   const [sel, setSel] = useState([]);
   const [q, setQ] = useState("");
   const toggle = d => setSel(p=>p.includes(d)?p.filter(x=>x!==d):[...p,d]);
@@ -823,23 +426,12 @@ function WaitlistForm({item, onAdded}) {
       // Accès au Supabase du parent (dashboard admin)
       let parentDb = null;
       try { parentDb = window.parent && window.parent.db; } catch(x) {}
+      // Pas de client Supabase de secours : un client créé ici serait anonyme (sans la
+      // session du soignant) et l'insertion serait refusée par la RLS.
       if (!parentDb || !parentDb.addListeAttente) {
-        // Fallback : charger le client Supabase directement
-        const sbUrl = 'https://pydxfoqxgvbmknzjzecn.supabase.co';
-        const sbKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5ZHhmb3F4Z3ZibWtuemp6ZWNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMTgyNTEsImV4cCI6MjA5MTY5NDI1MX0.8Q8-wJUiOLHdf3vtMAvXMQ4JaylTGE-lm5viPWeVfZU';
-        if (window.parent && window.parent.supabase) {
-          const sb = window.parent.supabase.createClient(sbUrl, sbKey);
-          const { error: insertErr } = await sb.from('liste_attente').insert({
-            age: ageNum, date_entree_prevue: dateEntree || null,
-            addressage: item.service || 'Non précisé', commentaire: item.details || ''
-          });
-          if (insertErr) throw insertErr;
-        } else {
-          setError("Ouvrir la Toolbox depuis le dashboard soignant"); setSending(false); return;
-        }
-      } else {
-        await parentDb.addListeAttente({ age: ageNum, date_entree_prevue: dateEntree || null, addressage: item.service || 'Non précisé', commentaire: item.details || '' });
+        setError("Ouvrir la Toolbox depuis le dashboard soignant"); setSending(false); return;
       }
+      await parentDb.addListeAttente({ age: ageNum, date_entree_prevue: dateEntree || null, addressage: item.service || 'Non précisé', commentaire: item.details || '' });
       // Rafraîchir la liste dans le dashboard parent
       try { if (window.parent.loadListeAttente) window.parent.loadListeAttente(); } catch(x) {}
       onAdded();
@@ -882,6 +474,12 @@ function WaitlistForm({item, onAdded}) {
       style={{width:"100%",padding:"10px",borderRadius:10,border:"none",background:C.a[600],color:"#fff",fontWeight:800,fontSize:12,cursor:"pointer",opacity:sending?.6:1}}>
       {sending ? "Ajout en cours..." : "Ajouter à la liste d'attente"}
     </button>
+  </div>;
+}
+
+function ChoiceBtns({options, value, onChange}) {
+  return <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+    {options.map(o=><button key={o} className={`btn-pill ${value===o?'active':''}`} onClick={()=>onChange(o)} style={{fontSize:11}}>{value===o&&"✓ "}{o}</button>)}
   </div>;
 }
 
@@ -940,10 +538,6 @@ function LiaisonsView({onBack}) {
     save(copy);
     setDragIdx(null);
   };
-
-  const ChoiceBtns = ({options, value, onChange}) => <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
-    {options.map(o=><button key={o} className={`btn-pill ${value===o?'active':''}`} onClick={()=>onChange(o)} style={{fontSize:11}}>{value===o&&"✓ "}{o}</button>)}
-  </div>;
 
   return <div className="fade-in">
     <BackBtn onClick={onBack}/>
@@ -1024,42 +618,7 @@ function LiaisonsView({onBack}) {
   </div>;
 }
 
-/* ─── PROTOCOLES USCA HUB ─── */
-function ProtocolesHub({onNav, onBack}) {
-  const items = [
-    {l:"Substances",desc:"7 protocoles par substance",i:I.pill,v:"substances",c:C.t[600]},
-    {l:"Ressources",desc:"Articles, fiches, recos",i:I.book,v:"ressources",c:C.t[500]}
-  ];
-  return <div className="fade-in">
-    <BackBtn onClick={onBack}/>
-    <SectionHead icon={I.pill(C.t[300])} title="Protocoles USCA" sub="Prescriptions & prises en charge"/>
-    {items.map(item=><div key={item.v} className="card card-tap" style={{padding:14,marginBottom:10,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>onNav(item.v)}>
-      <div style={{display:"flex",alignItems:"center",gap:12}}>
-        <div style={{width:40,height:40,borderRadius:12,background:item.c+"15",display:"flex",alignItems:"center",justifyContent:"center"}}>{item.i(item.c,22)}</div>
-        <div><div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>{item.l}</div><div style={{fontSize:11,color:C.n[400]}}>{item.desc}</div></div>
-      </div>
-      {I.chevR(C.n[300])}
-    </div>)}
-  </div>;
-}
-
 /* ─── RESSOURCES (articles, fiches, recos) ─── */
-const RESSOURCE_TAGS = {
-  "OH":         {label:"OH",         color:"#EF4444"},
-  "BZD":        {label:"BZD",        color:"#A855F7"},
-  "Opioïdes":   {label:"Opioïdes",   color:"#F97316"},
-  "TDAH":       {label:"TDAH",       color:"#4F46E5"},
-  "TSPT":       {label:"TSPT",       color:"#3B82F6"},
-  "Humeur":     {label:"Humeur",     color:"#10B981"},
-  "Cannabis":   {label:"Cannabis",   color:"#65A30D"},
-  "Stimulants": {label:"Stimulants", color:"#EC4899"},
-  "Polyconso":  {label:"Polyconso",  color:"#64748B"},
-  "Général":    {label:"Général",    color:"#94A3B8"}
-};
-
-// Les ressources sont chargées dynamiquement depuis ressources_doc/index.json.
-// Pour ajouter une ressource : déposer le fichier dans ressources_doc/{fiches|articles|recos|algos}/
-// puis compléter le manifest index.json. Aucun changement à ce composant n'est nécessaire.
 
 function RessourcesView({onBack}) {
   const GROUPS = [
@@ -1308,37 +867,14 @@ function FeedbackView({onBack}) {
 
 /* ══════════════════════ MAIN APP ══════════════════════ */
 function App() {
-  // Restauration éventuelle de la vue après un reload provoqué par un toggle dark mode
-  // (les couleurs JS C.* sont figées au chargement, on doit recharger l'iframe ; on
-  // sauvegarde la vue courante dans sessionStorage juste avant pour la restaurer ici).
-  const restored = (() => {
-    try {
-      const raw = sessionStorage.getItem('usca-tb-view');
-      if (!raw) return null;
-      sessionStorage.removeItem('usca-tb-view');
-      return JSON.parse(raw);
-    } catch(e) { return null; }
-  })();
-  const [view, setView] = useState(restored?.view || "home");
-  const [selSub, setSelSub] = useState(restored?.selSub ?? null);
-  const [selScore, setSelScore] = useState(restored?.selScore ?? null);
-  const [selFiche, setSelFiche] = useState(restored?.selFiche ?? null);
-  const [selEegFiche, setSelEegFiche] = useState(restored?.selEegFiche ?? null);
+  // Depuis v4.45 le toggle dark ne recharge plus l'iframe (variables CSS) : plus besoin de
+  // sauvegarder/restaurer la vue via sessionStorage.
+  const [view, setView] = useState("home");
+  const [selSub, setSelSub] = useState(null);
+  const [selScore, setSelScore] = useState(null);
+  const [selFiche, setSelFiche] = useState(null);
+  const [selEegFiche, setSelEegFiche] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState(null);
-
-  useEffect(() => {
-    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  // Expose la vue courante pour que le handler dark-mode (hors React) puisse la sauvegarder
-  // dans sessionStorage avant reload.
-  useEffect(() => {
-    window.__uscaToolboxState = () => ({ view, selSub, selScore, selFiche });
-    return () => { delete window.__uscaToolboxState; };
-  }, [view, selSub, selScore, selFiche]);
 
   const nav = (v) => { setView(v); setSelSub(null); setSelScore(null); setSelEegFiche(null); setMenuOpen(false); window.scrollTo(0,0); };
 
@@ -1368,13 +904,6 @@ function App() {
           <p style={{fontSize:13,color:C.n[400],marginTop:2}}>Pitié-Salpêtrière — Addictologie</p>
         </div>
 
-        {installPrompt && <div className="install-banner">
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div><div style={{fontSize:12,fontWeight:700,opacity:.7}}>📱 INSTALLER L'APP</div><div style={{fontSize:13,marginTop:4}}>Ajouter à l'écran d'accueil pour un accès hors-ligne</div></div>
-            <button onClick={()=>{installPrompt.prompt();setInstallPrompt(null);}} style={{padding:"8px 16px",borderRadius:10,border:"none",background:C.t[500],color:"#fff",fontWeight:700,fontSize:12,cursor:"pointer"}}>Installer</button>
-          </div>
-        </div>}
-
         {/* 4 grandes cartes mises en valeur */}
         {/* Carte "Livret IFSI" retirée 2026-04-19 — accès suffisant via dashboard admin (carte "Mon élève") */}
         {[{l:"Protocoles USCA",desc:"Protocoles cliniques par substance",i:I.pill,v:"substances",dm:"toolbox_protocoles",c:C.t[600],bg:`linear-gradient(135deg, ${C.t[50]}, ${C.bg})`},
@@ -1385,7 +914,6 @@ function App() {
         ].map(item=>
           <div key={item.v} data-module={item.dm} className="card card-tap" style={{padding:16,marginBottom:10,display:"flex",alignItems:"center",gap:14,background:item.bg}} onClick={()=>{
             if(item.v==='postcure_medecin'){window.open('/postcure/medecin.html','_blank');return;}
-            if(item.v==='livret_ifsi_preview'){window.open('/etudiant/?preview=demo','_blank');return;}
             nav(item.v);
           }}>
             <div style={{width:48,height:48,borderRadius:14,background:item.c+"20",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{item.i(item.c,26)}</div>
@@ -1417,7 +945,6 @@ function App() {
         </div>
       </div>;
 
-      case "protocoles_hub": return <ProtocolesHub onNav={nav} onBack={()=>nav("home")}/>;
 
       case "substances": return <div className="fade-in">
         <BackBtn onClick={()=>nav("home")}/>
@@ -1509,76 +1036,19 @@ function App() {
           </div>
 
           <div style={{fontSize:11,fontWeight:800,color:C.n[500],letterSpacing:"0.5px",marginBottom:6,textTransform:"uppercase"}}>Fiches EEG (handbook)</div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"technical",nom:"Comprendre un EEG en 10 min"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.t[700]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.activity(C.t[700],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>Comprendre un EEG en 10 min</div>
-                <div style={{fontSize:11,color:C.n[400]}}>Aspects techniques — bandes, montages, filtres, artefacts</div>
+          {EEG_FICHES.map(f => {
+            const col = C[f.color[0]][f.color[1]];
+            return <div key={f.slug} className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:f.slug,nom:f.nom})}>
+              <div style={{display:"flex",alignItems:"center",gap:12}}>
+                <div style={{width:40,height:40,borderRadius:12,background:alpha15(col),display:"flex",alignItems:"center",justifyContent:"center"}}>{I[f.icon](col,22)}</div>
+                <div>
+                  <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>{f.nom}</div>
+                  <div style={{fontSize:11,color:C.n[400]}}>{f.desc}</div>
+                </div>
               </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"normal_eeg",nom:"EEG normal"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.t[600]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.heart(C.t[600],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>EEG normal</div>
-                <div style={{fontSize:11,color:C.n[400]}}>Activité de fond, variantes, frontières du normal</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"sommeil",nom:"Sommeil et variants bénins"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.n[600]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.steth(C.n[600],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>Sommeil et variants bénins</div>
-                <div style={{fontSize:11,color:C.n[400]}}>Stades N1/N2/N3/REM · vertex sharp · POST · sawtooth</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"artefacts",nom:"Artefacts EEG"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.a[700]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.alert(C.a[700],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>Artefacts EEG</div>
-                <div style={{fontSize:11,color:C.n[400]}}>EMG · ECG · oculaires · sueur · 50 Hz — méthode systématique</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"epileptiforme",nom:"Activité épileptiforme"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.r[600]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.alert(C.r[600],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>Activité épileptiforme</div>
-                <div style={{fontSize:11,color:C.n[400]}}>Pointes · sharp waves · pointes-ondes 3 Hz · polypointe-onde</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"status_epilepticus",nom:"Status epilepticus"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.r[700]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.thermo(C.r[700],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>Status epilepticus</div>
-                <div style={{fontSize:11,color:C.n[400]}}>État de mal · convulsif et NCSE · urgence absolue</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
-          <div className="card card-tap" style={{padding:14,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}} onClick={()=>setSelEegFiche({slug:"icu_eeg",nom:"EEG en réanimation"})}>
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <div style={{width:40,height:40,borderRadius:12,background:alpha15(C.n[800]),display:"flex",alignItems:"center",justifyContent:"center"}}>{I.activity(C.n[800],22)}</div>
-              <div>
-                <div style={{fontSize:14,fontWeight:800,color:C.n[800]}}>EEG en réanimation</div>
-                <div style={{fontSize:11,color:C.n[400]}}>Encéphalopathies · LPDs · GPDs · burst-suppression · triphasiques</div>
-              </div>
-            </div>
-            {I.chevR(C.n[300])}
-          </div>
+              {I.chevR(C.n[300])}
+            </div>;
+          })}
         </div>;
       case "elsa_hub": return <ELSAHub onNav={nav} onBack={()=>nav("home")}/>;
       case "elsa_fiches": return <ELSAFichesView onBack={()=>nav("elsa_hub")}/>;

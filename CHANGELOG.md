@@ -3,6 +3,9 @@
 > Une ligne par version. Pour le détail d'une version : voir `CLAUDE_ARCHIVE.md` §B.
 > Pour la version courante en détail : voir l'en-tête de `CLAUDE.md`.
 
+## v4.57 — 2026-12-21
+**Toolbox : nettoyage du code, sans changement visible.** Données cliniques statiques sorties de `App.jsx` vers `staff/toolbox-app/src/data/` (contenu inchangé à l'octet), icônes et couleurs dans `icons.jsx` / `theme.js`. Code mort retiré : bannière d'installation PWA (jamais déclenchée en iframe), restauration `usca-tb-view` (inutile depuis v4.45), vue `protocoles_hub` inaccessible, client Supabase anonyme de secours dans la liste d'attente (refusé par la RLS). Sous-composants sortis du rendu (`Sec`, `ChoiceBtns`), liste des fiches EEG et accordéons Traitements factorisés. Bundle 240,5 → 234,5 kB. SW `usca-v4.57`.
+
 ## v4.56 — 2026-12-21
 **Identité patient côté base (point 3, étapes 1 et 2a).** Rôle `patient_app` + helper `usca_patient_id()` (v46) ; le client patient envoie son jeton à PostgREST ; `patients` et `substances_patient` ne sont plus lisibles avec la clé publique, le patient ne voit que sa ligne (v47). `PATIENT_JWT_SECRET` = secret JWT du projet. Migration v48 : alertes, strategies, permissions, contenus_partages, demandes_seances, participations, evenements, prescriptions limités au patient concerné ; la clé publique ne lit plus aucune donnée patient. Reste ouvert en anon : `push_last_message(_staff)` (lus par sw.js).
 

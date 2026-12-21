@@ -1,0 +1,20 @@
+export const INTERACTIONS = [
+  {d1:"Méthadone",d2:"Benzodiazépines",sev:"grave",desc:"Risque dépression respiratoire. Si inévitable : doses min, surv. SpO2, fractionnement"},
+  {d1:"Méthadone",d2:"Sertraline",sev:"mod",desc:"ISRS peut ↑ taux méthadone (CYP2D6). Surv. ECG (QT additif)"},
+  {d1:"Méthadone",d2:"Venlafaxine",sev:"mod",desc:"Risque QT additif. ECG de contrôle"},
+  {d1:"Méthadone",d2:"Cyamémazine",sev:"mod",desc:"QT additif. ECG systématique. Doses faibles"},
+  {d1:"Méthadone",d2:"Chlorpromazine",sev:"mod",desc:"QT additif. ECG systématique"},
+  {d1:"Buprénorphine",d2:"Benzodiazépines",sev:"grave",desc:"Risque dépression respiratoire (moindre que MTD). Éviter, sinon doses min"},
+  {d1:"Baclofène",d2:"Alcool résiduel",sev:"grave",desc:"Risque sédation majeure, coma. Attendre sevrage stabilisé"},
+  {d1:"Baclofène",d2:"Benzodiazépines",sev:"mod",desc:"Sommation effets sédatifs et myorelaxants"},
+  {d1:"Naltrexone",d2:"Opioïdes",sev:"grave",desc:"⚠️ CI ABSOLUE. Sevrage précipité. Attendre ≥ 7j abstinence"},
+  {d1:"Nalméfène",d2:"Opioïdes",sev:"grave",desc:"⚠️ CI. Même mécanisme (antagoniste opioïde)"},
+  {d1:"Disulfirame",d2:"Alcool",sev:"grave",desc:"Effet antabuse : flush, nausées, tachycardie. Effet recherché mais dangereux si non contrôlé"},
+  {d1:"Disulfirame",d2:"Méthadone",sev:"mod",desc:"Disulfirame peut ↑ taux MTD (inhib. CYP). Surv. clinique"},
+  {d1:"Méthylphénidate",d2:"IMAO",sev:"grave",desc:"⚠️ CI ABSOLUE. Crise hypertensive. Washout 14j"},
+  {d1:"Méthylphénidate",d2:"Cocaïne",sev:"grave",desc:"Effets sympathomimétiques additifs. Risque CV majeur"},
+  {d1:"Topiramate",d2:"Méthadone",sev:"mod",desc:"Topiramate peut ↓ taux MTD (induction CYP3A4). Ajuster poso"},
+  {d1:"Sertraline",d2:"Tramadol",sev:"grave",desc:"Risque syndrome sérotoninergique. Éviter"},
+  {d1:"Vortioxétine",d2:"Tramadol",sev:"mod",desc:"Risque sérotoninergique. Éviter ou surv. étroite"},
+  {d1:"Méthadone",d2:"Méthylphénidate",sev:"mod",desc:"Pas d'interaction PK directe mais surv. CV (FC, TA, ECG)"}
+];
