@@ -17,7 +17,7 @@ revoke all on public.patient_login_attempts from patient_app;
 -- Identifiant du patient porté par le jeton signé (null sinon)
 create or replace function public.usca_patient_id() returns uuid
 language sql stable set search_path = public as $$
-  select nullif(auth.jwt() ->> 'patient_id', '')::uuid
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::json ->> 'patient_id', '')::uuid
 $$;
 grant execute on function public.usca_patient_id() to patient_app, authenticated, anon;
 
