@@ -1134,12 +1134,10 @@ async function loadMessages() {
       // Notifie les médecins abonnés (V2) — fire-and-forget, ne doit pas bloquer l'UI patient
       (async function() {
         try {
-          var ids = await db.getSubscribedMedecinIds();
-          if (ids && ids.length) {
+          {
             var label = 'Ch.' + (currentPatient.chambre || '?');
             var preview = texte.length > 80 ? texte.slice(0, 77) + '…' : texte;
-            await db.sendPushToStaff({
-              profile_ids: ids,
+            await db.sendPushToMedecins({
               title: '💬 Message de ' + label,
               body: preview,
               url: '/admin/',
@@ -1250,8 +1248,7 @@ document.getElementById('btn-send-perm').addEventListener('click', async functio
     // Notifie les m\u00e9decins abonn\u00e9s (V2) \u2014 fire-and-forget, ne doit pas bloquer l'UI patient
     (async function() {
       try {
-        var ids = await db.getSubscribedMedecinIds();
-        if (ids && ids.length) {
+        {
           var label = 'Ch.' + (currentPatient.chambre || '?');
           var debutD = new Date(dateDebut + 'T' + heureDebut);
           var retourD = new Date(dateRetour + 'T' + heureRetour);
@@ -1260,8 +1257,7 @@ document.getElementById('btn-send-perm').addEventListener('click', async functio
           var preview = sameDay
             ? debutLabel + ' ' + heureDebut + ' \u2192 ' + heureRetour
             : debutLabel + ' ' + heureDebut + ' \u2192 ' + retourD.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + heureRetour;
-          await db.sendPushToStaff({
-            profile_ids: ids,
+          await db.sendPushToMedecins({
             title: '\ud83d\udeaa Permission demand\u00e9e \u2014 ' + label,
             body: preview,
             url: '/admin/',

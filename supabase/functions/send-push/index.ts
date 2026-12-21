@@ -185,6 +185,56 @@ async function sendEmptyPush(endpoint: string, jwt: string, vapidPublicB64url: s
   });
 }
 
+// ══════════════════════════════════════════════════════════
+// Authentification des appelants (verify_jwt reste désactivé : le cron appelle
+// avec la service_role, que la vérification legacy rejette). Trois profils :
+//   - service  : Authorization = service_role (cron-reminders)
+//   - staff    : JWT d'un soignant connecté (profil existant dans `profiles`)
+//   - patient  : jeton signé par patient-login (payload.patient_token) ;
+//                limité à prévenir les médecins (audience 'medecins')
+// Tout autre appel (clé publique seule) est refusé : plus de fausses notifs.
+// ══════════════════════════════════════════════════════════
+const PATIENT_EVENTS = new Set(['message_patient', 'permission_demande', 'alerte_craving']);
+const encoder = new TextEncoder();
+
+function b64urlToBytes(s: string): Uint8Array {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+
+async function verifyPatientToken(token: unknown, secret: string): Promise<string | null> {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || secret.length < 32) return null;
+  try {
+    const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('HMAC', key, b64urlToBytes(parts[2]), encoder.encode(parts[0] + '.' + parts[1]));
+    if (!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+    if (p.role !== 'patient_app' || !p.patient_id) return null;
+    if (!p.exp || p.exp < Math.floor(Date.now() / 1000)) return null;
+    return String(p.patient_id);
+  } catch (_) { return null; }
+}
+
+async function authorize(req: Request, supabase: any, payload: any): Promise<{ kind: 'service' | 'staff' | 'patient'; patient_id?: string } | null> {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (token && serviceKey && token === serviceKey) return { kind: 'service' };
+  if (token) {
+    try {
+      const { data } = await supabase.auth.getUser(token);
+      if (data && data.user) {
+        const { data: prof } = await supabase.from('profiles').select('id').eq('id', data.user.id).maybeSingle();
+        if (prof) return { kind: 'staff' };
+      }
+    } catch (_) { /* jeton non valide → on tente le mode patient */ }
+  }
+  const pid = await verifyPatientToken(payload && payload.patient_token, Deno.env.get('PATIENT_JWT_SECRET') || '');
+  if (pid) return { kind: 'patient', patient_id: pid };
+  return null;
+}
+
 // ── Handler principal ──
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -203,7 +253,8 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json();
     const { patient_id, profile_id, title, body, url, tag, event_type } = payload;
-    const profile_ids: string[] | undefined = Array.isArray(payload.profile_ids) ? payload.profile_ids : undefined;
+    let profile_ids: string[] | undefined = Array.isArray(payload.profile_ids) ? payload.profile_ids : undefined;
+    const toMedecins = payload.audience === 'medecins';
 
     if (!title) {
       return new Response(JSON.stringify({ error: 'title requis' }), {
@@ -211,9 +262,9 @@ Deno.serve(async (req) => {
       });
     }
     // Exactement un des trois doit être fourni
-    const modes = [!!patient_id, !!profile_id, !!(profile_ids && profile_ids.length)].filter(Boolean).length;
+    const modes = [!!patient_id, !!profile_id, !!(profile_ids && profile_ids.length), toMedecins].filter(Boolean).length;
     if (modes !== 1) {
-      return new Response(JSON.stringify({ error: 'fournir exactement un de : patient_id | profile_id | profile_ids' }), {
+      return new Response(JSON.stringify({ error: 'fournir exactement un de : patient_id | profile_id | profile_ids | audience=medecins' }), {
         status: 400, headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -229,6 +280,35 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_URL') || '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
     );
+
+    // ── Authentification de l'appelant ──
+    const caller = await authorize(req, supabase, payload);
+    if (!caller) {
+      return new Response(JSON.stringify({ error: 'Non autorisé' }), {
+        status: 401, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+    if (caller.kind === 'patient') {
+      // Un patient ne peut que prévenir les médecins, pour les événements patient connus
+      if (!toMedecins || !PATIENT_EVENTS.has(String(event_type)) || String(title).length > 120 || String(body || '').length > 300) {
+        return new Response(JSON.stringify({ error: 'Interdit' }), {
+          status: 403, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
+      }
+    }
+    if (toMedecins) {
+      // Résolution côté serveur des médecins abonnés (le client n'a plus accès à la table)
+      const { data: medRows, error: medErr } = await supabase
+        .from('push_subscriptions').select('profile_id, profiles!inner(role)')
+        .not('profile_id', 'is', null).eq('profiles.role', 'medecin');
+      if (medErr) throw medErr;
+      profile_ids = Array.from(new Set((medRows || []).map((r: any) => r.profile_id).filter(Boolean)));
+      if (!profile_ids.length) {
+        return new Response(JSON.stringify({ sent: 0, reason: 'no_medecin_subscribed' }), {
+          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
+      }
+    }
 
     // ── Silence soignant : bloque les push staff hors heures ouvrables ──
     // Les push patient ne sont jamais bloqués.
