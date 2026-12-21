@@ -3,6 +3,9 @@
 > Une ligne par version. Pour le détail d'une version : voir `CLAUDE_ARCHIVE.md` §B.
 > Pour la version courante en détail : voir l'en-tête de `CLAUDE.md`.
 
+## v4.56 — 2026-12-21
+**Identité patient côté base (point 3, étapes 1 et 2a).** Rôle `patient_app` + helper `usca_patient_id()` (v46) ; le client patient envoie son jeton à PostgREST ; `patients` et `substances_patient` ne sont plus lisibles avec la clé publique, le patient ne voit que sa ligne (v47). `PATIENT_JWT_SECRET` = secret JWT du projet. Migration v48 : alertes, strategies, permissions, contenus_partages, demandes_seances, participations, evenements, prescriptions limités au patient concerné ; la clé publique ne lit plus aucune donnée patient. Reste ouvert en anon : `push_last_message(_staff)` (lus par sw.js).
+
 ## v4.55 — 2026-12-19
 **Connexion patient vérifiée côté serveur + push verrouillé (lot 1, points 2 et 3a).** Edge Function `patient-login` (chambre + DDN vérifiées en service_role, 10 échecs/15 min par IP, jeton HS256 30 j), `patient-push` (abonnements push du patient via jeton), `send-push` authentifié (service_role, soignant connecté, ou jeton patient limité à prévenir les médecins ; plus d'appel avec la seule clé publique). Les médecins destinataires sont résolus côté serveur (`audience: 'medecins'`). Migration v45 : `push_subscriptions` réservée à ses propriétaires, table `patient_login_attempts`. Anciennes sessions patient sans jeton : reconnexion. SW `usca-v4.55`. Prérequis : secret `PATIENT_JWT_SECRET`.
 

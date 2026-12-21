@@ -23,7 +23,30 @@ const hasLocalStorage = safeStorage === localStorage;
 window._uscaHasLocalStorage = hasLocalStorage;
 
 // ── Init client Supabase ──
+// v4.56 — Identité patient côté PostgREST (rôle `patient_app`, migration v46).
+// Actif depuis que PATIENT_JWT_SECRET = secret JWT du projet Supabase (2026-12-21).
+// Ne remplace que la clé anon : une session soignant (JWT) garde toujours la priorité.
+const _uscaFetch = function(input, init) {
+  try {
+    {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf('/rest/v1/') !== -1) {
+        const s = JSON.parse(localStorage.getItem('patient_session') || 'null');
+        if (s && s.token && !s.admin_preview) {
+          const h = new Headers((init && init.headers) || (input && input.headers) || {});
+          if ((h.get('Authorization') || '') === 'Bearer ' + SUPABASE_ANON_KEY) {
+            h.set('Authorization', 'Bearer ' + s.token);
+            init = Object.assign({}, init, { headers: h });
+          }
+        }
+      }
+    }
+  } catch (e) { /* on retombe sur la clé anon */ }
+  return fetch(input, init);
+};
+
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: _uscaFetch },
   auth: {
     storage: safeStorage,
     storageKey: 'usca-auth-v2',
